@@ -19,19 +19,31 @@
 package asmgen_arch_arm64
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"piko.sh/asmgen"
 	"piko.sh/asmgen/asmarm64"
 	core "piko.sh/asmgen/asmgen_arch_arm64"
 
+	"piko.sh/vectormaths/asm/simdvariant"
 	"piko.sh/vectormaths/asm/unrolled"
 )
 
 const (
+	// maxVectorRegister is the highest NEON V register index.
+	maxVectorRegister = 31
+
 	// defaultColumnWidth is the standard mnemonic column width for ARM64 Plan 9 assembly.
 	defaultColumnWidth = 5
+)
+
+var (
+	// ErrInvalidRegister is recorded when a generator helper is given a name that is not a
+	// NEON V register, or a slot with no working register.
+	ErrInvalidRegister = errors.New("vectormaths arm64: invalid NEON register")
 )
 
 // VectormathsARM64Arch extends the core ARM64Arch with SIMD vectormaths operations for
@@ -47,32 +59,14 @@ func New() *VectormathsARM64Arch {
 	return &VectormathsARM64Arch{}
 }
 
-// inst emits a tab-indented instruction with mnemonic padded to the given column width.
-//
-// Takes e (*asmgen.Emitter) which receives the formatted instruction line.
-// Takes mnemonic (string) which is the assembly mnemonic to emit.
-// Takes operands (string) which is the operand string to append after padding.
-// Takes pad (int) which is the target column width for mnemonic alignment.
-func inst(e *asmgen.Emitter, mnemonic, operands string, pad int) {
-	padding := max(pad-len(mnemonic), 1)
-	e.Instruction(mnemonic + strings.Repeat(" ", padding) + operands)
-}
-
-// inst5 emits with 5-column padding (the default for arm64).
-//
-// Takes e (*asmgen.Emitter) which receives the formatted instruction line.
-// Takes mnemonic (string) which is the assembly mnemonic to emit.
-// Takes operands (string) which is the operand string to append after padding.
-func inst5(e *asmgen.Emitter, mnemonic, operands string) {
-	inst(e, mnemonic, operands, defaultColumnWidth)
-}
-
 // EmitSum emits the float64 slice sum function body for the given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (v *VectormathsARM64Arch) EmitSum(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (v *VectormathsARM64Arch) EmitSum(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitSum", variant)
 		return
 	}
 	v.emitSumF64NEON(e)
@@ -81,9 +75,11 @@ func (v *VectormathsARM64Arch) EmitSum(e *asmgen.Emitter, variant string) {
 // EmitAdd emits the float64 pointwise add function body for the given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (v *VectormathsARM64Arch) EmitAdd(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (v *VectormathsARM64Arch) EmitAdd(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitAdd", variant)
 		return
 	}
 	v.emitAddF64NEON(e)
@@ -93,9 +89,11 @@ func (v *VectormathsARM64Arch) EmitAdd(e *asmgen.Emitter, variant string) {
 // V0/V4-V10 (2 doubles each) using WORD-encoded FMLA.2D to break the dependency chain.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (*VectormathsARM64Arch) EmitDotF64(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (*VectormathsARM64Arch) EmitDotF64(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitDotF64", variant)
 		return
 	}
 	accumulators := []string{"V0", "V4", "V5", "V6", "V7", "V8", "V9", "V10"}
@@ -125,9 +123,11 @@ func (*VectormathsARM64Arch) EmitDotF64(e *asmgen.Emitter, variant string) {
 // copy of k in V7.2D.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (*VectormathsARM64Arch) EmitScaleF64(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (*VectormathsARM64Arch) EmitScaleF64(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitScaleF64", variant)
 		return
 	}
 	unrolled.EmitUnrolledPointwise(e, unrolled.UnrolledPointwiseSpec{
@@ -150,9 +150,11 @@ func (*VectormathsARM64Arch) EmitScaleF64(e *asmgen.Emitter, variant string) {
 // V0/V4-V10 to break the VFMLA dependency chain.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (v *VectormathsARM64Arch) EmitDotProduct(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (v *VectormathsARM64Arch) EmitDotProduct(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitDotProduct", variant)
 		return
 	}
 	accumulators := []string{"V0", "V4", "V5", "V6", "V7", "V8", "V9", "V10"}
@@ -182,9 +184,11 @@ func (v *VectormathsARM64Arch) EmitDotProduct(e *asmgen.Emitter, variant string)
 // EmitNormalise emits the NEON in-place L2 normalisation function body.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (v *VectormathsARM64Arch) EmitNormalise(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (v *VectormathsARM64Arch) EmitNormalise(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitNormalise", variant)
 		return
 	}
 
@@ -196,9 +200,11 @@ func (v *VectormathsARM64Arch) EmitNormalise(e *asmgen.Emitter, variant string) 
 // EmitEuclideanDistanceSquared emits the NEON squared Euclidean distance function body.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "NEON"; other variants emit nothing.
-func (v *VectormathsARM64Arch) EmitEuclideanDistanceSquared(e *asmgen.Emitter, variant string) {
-	if variant != "NEON" {
+// Takes variant (simdvariant.Variant) which must be NEON. Any other variant records
+// simdvariant.ErrUnknownVariant.
+func (v *VectormathsARM64Arch) EmitEuclideanDistanceSquared(e *asmgen.Emitter, variant simdvariant.Variant) {
+	if variant != simdvariant.NEON {
+		simdvariant.Unsupported(e, "EmitEuclideanDistanceSquared", variant)
 		return
 	}
 	accumulators := []string{"V0", "V4", "V5", "V6", "V7", "V8", "V9", "V10"}
@@ -213,8 +219,8 @@ func (v *VectormathsARM64Arch) EmitEuclideanDistanceSquared(e *asmgen.Emitter, v
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			dotF32NEONPrologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, _ int, slotIndex int) {
-			euclidF32NEONAccumBody(e, acc, slotIndex, fsubWord)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, _ int, slotIndex int) {
+			euclidF32NEONAccumBody(e, accumulator, slotIndex, fsubWord)
 		},
 		EmitLoopFooter: func(e *asmgen.Emitter, byteStride int) {
 			dotF32NEONLoopFooter(e, byteStride, "euclid")
@@ -255,6 +261,182 @@ func (*VectormathsARM64Arch) emitSumF64NEON(e *asmgen.Emitter) {
 	})
 }
 
+// emitAddF64NEON emits the complete NEON pointwise add.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (*VectormathsARM64Arch) emitAddF64NEON(e *asmgen.Emitter) {
+	unrolled.EmitUnrolledPointwise(e, unrolled.UnrolledPointwiseSpec{
+		LabelPrefix:            "addf64neon",
+		FirstNarrowerTailLabel: "_tail2",
+		UnrollFactor:           1,
+		LanesPerSlot:           8,
+		BytesPerElement:        8,
+		BlanksBetweenSlots:     false,
+		EmitPrologue:           addF64NEONPrologue,
+		EmitOneSlotBody:        addF64NEONSlotBody,
+		EmitLoopFooter:         addF64NEONLoopFooter,
+		NarrowerTails: []func(e *asmgen.Emitter){
+			addF64NEONNarrowerTail2,
+		},
+		EmitScalarTail: addF64NEONScalarTail,
+		EmitReturn:     addF64NEONReturn,
+	})
+}
+
+// dotF32NEONReduceAndReturn emits the horizontal reduce and return for the NEON float32
+// dot product kernel.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (v *VectormathsARM64Arch) dotF32NEONReduceAndReturn(e *asmgen.Emitter) {
+	e.Label("dot_reduce")
+	v.emitNEONHorizontalReduce(e)
+	e.Blank()
+	inst5(e, asmarm64.OperationFloatAddScalarSingle, "F3, F0, F0")
+	e.Blank()
+	inst5(e, asmarm64.OperationFloatMove32Bits, "F0, ret+48(FP)")
+	e.Instruction(asmarm64.OperationReturn)
+}
+
+// euclidF32NEONReduceAndReturn emits the horizontal reduce and return for the NEON
+// float32 squared Euclidean distance kernel.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (v *VectormathsARM64Arch) euclidF32NEONReduceAndReturn(e *asmgen.Emitter) {
+	e.Label("euclid_reduce")
+	v.emitNEONHorizontalReduce(e)
+	e.Blank()
+	inst5(e, asmarm64.OperationFloatAddScalarSingle, "F3, F0, F0")
+	e.Blank()
+	inst5(e, asmarm64.OperationFloatMove32Bits, "F0, ret+48(FP)")
+	e.Instruction(asmarm64.OperationReturn)
+}
+
+// emitNEONHorizontalReduce emits the NEON horizontal reduction sequence that collapses
+// the four float32 lanes of V0.S4 into a single scalar in F0.
+//
+// Expects the packed accumulator in V0.S4. Produces a scalar sum in F0 (the low lane of
+// V0).
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (*VectormathsARM64Arch) emitNEONHorizontalReduce(e *asmgen.Emitter) {
+	inst5(e, asmarm64.DirectiveWord, "$0x6E20D400")
+	inst5(e, asmarm64.DirectiveWord, "$0x6E20D400")
+}
+
+// emitNormaliseSumOfSquares emits the sum-of-squares stage of NEON normalisation.
+//
+// Expects the function arguments v_base+0(FP) and v_len+8(FP) on the stack frame. Uses
+// R0, R2, V0, V1, V3/F3. Produces the total sum of squares as a scalar in F0.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (v *VectormathsARM64Arch) emitNormaliseSumOfSquares(e *asmgen.Emitter) {
+	inst5(e, asmarm64.OperationMove64Bits, "v_base+0(FP), R0")
+	inst5(e, asmarm64.OperationMove64Bits, "v_len+8(FP), R2")
+	e.Blank()
+	inst5(e, asmarm64.OperationVectorExclusiveOr, "V0.B16, V0.B16, V0.B16")
+	inst5(e, asmarm64.OperationVectorExclusiveOr, "V3.B16, V3.B16, V3.B16")
+	e.Blank()
+	inst5(e, asmarm64.OperationCompare, "$4, R2")
+	inst5(e, asmarm64.OperationBranchIfLessSigned, "norm_tail")
+	e.Blank()
+	e.Label("norm_loop4")
+	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V1.S4]")
+	inst5(e, asmarm64.OperationVectorFusedMultiplyAdd, "V1.S4, V1.S4, V0.S4")
+	inst5(e, asmarm64.OperationAdd, "$16, R0")
+	inst5(e, asmarm64.OperationSubtract, "$4, R2")
+	inst5(e, asmarm64.OperationCompare, "$4, R2")
+	inst5(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, "norm_loop4")
+	e.Blank()
+	e.Label("norm_tail")
+	inst5(e, asmarm64.OperationCompareAndBranchIfZero, "R2, norm_reduce")
+	e.Blank()
+	e.Label("norm_tail_loop")
+	inst5(e, asmarm64.OperationFloatMove32Bits, "(R0), F1")
+	inst5(e, asmarm64.OperationFloatMultiplyAddScalarSingle, "F1, F3, F1, F3")
+	inst5(e, asmarm64.OperationAdd, "$4, R0")
+	inst5(e, asmarm64.OperationSubtract, "$1, R2")
+	inst5(e, asmarm64.OperationCompareAndBranchIfNotZero, "R2, norm_tail_loop")
+	e.Blank()
+
+	e.Label("norm_reduce")
+	v.emitNEONHorizontalReduce(e)
+	e.Blank()
+	inst5(e, asmarm64.OperationFloatAddScalarSingle, "F3, F0, F0")
+	e.Blank()
+}
+
+// emitNormaliseZeroCheckAndReciprocalSqrt emits the zero check and reciprocal norm.
+//
+// Expects the sum of squares as a scalar in F0. Produces the reciprocal norm broadcast in
+// V1.S4 (and F1), or jumps to norm_done if the vector is zero.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (*VectormathsARM64Arch) emitNormaliseZeroCheckAndReciprocalSqrt(e *asmgen.Emitter) {
+	inst5(e, asmarm64.OperationFloatMove32Bits, "F0, R3")
+	inst5(e, asmarm64.OperationCompareAndBranchIfZero, "R3, norm_done")
+	inst5(e, asmarm64.OperationFloatSquareRootScalarSingle, "F0, F0")
+	inst5(e, asmarm64.OperationFloatMove32Bits, "$1.0, F1")
+	inst5(e, asmarm64.OperationFloatDivideScalarSingle, "F0, F1, F1")
+	inst5(e, asmarm64.DirectiveWord, "$0x4E040421")
+	e.Blank()
+}
+
+// emitNormaliseWriteBack emits the in-place scale by the reciprocal norm.
+//
+// Expects the broadcast reciprocal norm in V1.S4 (and F1) and the function arguments
+// v_base+0(FP) and v_len+8(FP) on the stack frame. Uses R0, R2, V2/F2 as scratch.
+// Produces the normalised vector written in place at v_base.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+func (*VectormathsARM64Arch) emitNormaliseWriteBack(e *asmgen.Emitter) {
+	inst5(e, asmarm64.OperationMove64Bits, "v_base+0(FP), R0")
+	inst5(e, asmarm64.OperationMove64Bits, "v_len+8(FP), R2")
+	inst5(e, asmarm64.OperationCompare, "$4, R2")
+	inst5(e, asmarm64.OperationBranchIfLessSigned, "norm_write_tail")
+	e.Blank()
+	e.Label("norm_write_loop4")
+	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V2.S4]")
+	inst5(e, asmarm64.DirectiveWord, "$0x6E21DC42")
+	inst5(e, asmarm64.OperationVectorStoreSingle, "[V2.S4], (R0)")
+	inst5(e, asmarm64.OperationAdd, "$16, R0")
+	inst5(e, asmarm64.OperationSubtract, "$4, R2")
+	inst5(e, asmarm64.OperationCompare, "$4, R2")
+	inst5(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, "norm_write_loop4")
+	e.Blank()
+	e.Label("norm_write_tail")
+	inst5(e, asmarm64.OperationCompareAndBranchIfZero, "R2, norm_done")
+	e.Blank()
+	e.Label("norm_write_tail_loop")
+	inst5(e, asmarm64.OperationFloatMove32Bits, "(R0), F2")
+	inst5(e, asmarm64.OperationFloatMultiplyScalarSingle, "F1, F2, F2")
+	inst5(e, asmarm64.OperationFloatMove32Bits, "F2, (R0)")
+	inst5(e, asmarm64.OperationAdd, "$4, R0")
+	inst5(e, asmarm64.OperationSubtract, "$1, R2")
+	inst5(e, asmarm64.OperationCompareAndBranchIfNotZero, "R2, norm_write_tail_loop")
+	e.Blank()
+	e.Label("norm_done")
+	e.Instruction(asmarm64.OperationReturn)
+}
+
+// inst emits a tab-indented instruction with mnemonic padded to the given column width.
+//
+// Takes e (*asmgen.Emitter) which receives the formatted instruction line.
+// Takes mnemonic (string) which is the assembly mnemonic to emit.
+// Takes operands (string) which is the operand string to append after padding.
+// Takes pad (int) which is the target column width for mnemonic alignment.
+func inst(e *asmgen.Emitter, mnemonic, operands string, pad int) {
+	e.Columned(pad, mnemonic, operands)
+}
+
+// inst5 emits with 5-column padding (the default for arm64).
+//
+// Takes e (*asmgen.Emitter) which receives the formatted instruction line.
+// Takes mnemonic (string) which is the assembly mnemonic to emit.
+// Takes operands (string) which is the operand string to append after padding.
+func inst5(e *asmgen.Emitter, mnemonic, operands string) {
+	inst(e, mnemonic, operands, defaultColumnWidth)
+}
+
 // sumF64NEONPrologue emits the prologue for the NEON float64 sum kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
@@ -265,8 +447,8 @@ func sumF64NEONPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 	inst(e, asmarm64.OperationMove64Bits, "a_base+0(FP), R0", 4)
 	inst(e, asmarm64.OperationMove64Bits, "a_len+8(FP), R2", 4)
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmarm64.OperationVectorExclusiveOr, fmt.Sprintf("%s.B16, %s.B16, %s.B16", acc, acc, acc), 4)
+	for _, accumulator := range accumulators {
+		inst(e, asmarm64.OperationVectorExclusiveOr, fmt.Sprintf("%s.B16, %s.B16, %s.B16", accumulator, accumulator, accumulator), 4)
 	}
 	inst(e, asmarm64.OperationVectorExclusiveOr, "V3.B16, V3.B16, V3.B16", 4)
 	e.Blank()
@@ -277,15 +459,19 @@ func sumF64NEONPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 // sumF64NEONAccumBody emits one slot of the NEON float64 sum main loop body.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the NEON accumulator register receiving this slot's add.
+// Takes accumulator (string) which is the NEON accumulator register receiving this slot's
+// add.
 // Takes slotIndex (int) which gates an inline pointer-advance for slots after the first.
-func sumF64NEONAccumBody(e *asmgen.Emitter, acc string, _ int, slotIndex int) {
+func sumF64NEONAccumBody(e *asmgen.Emitter, accumulator string, _ int, slotIndex int) {
 	if slotIndex > 0 {
 		inst(e, asmarm64.OperationAdd, "$16, R0", 4)
 	}
 	inst(e, asmarm64.OperationVectorLoadSingle, "(R0), [V1.D2]", 4)
-	rd := vRegIndex(acc)
-	word := neonFADD2D(rd, rd, 1)
+	destination, ok := vectorRegisterIndex(e, accumulator)
+	if !ok {
+		return
+	}
+	word := neonFADD2D(destination, destination, 1)
 	inst(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", word), 4)
 }
 
@@ -301,13 +487,19 @@ func sumF64NEONLoopFooter(e *asmgen.Emitter, byteStride int) {
 	inst(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, fmt.Sprintf("sum_loop%d", unrollWidth), 4)
 }
 
-// sumF64NEONFold folds the NEON float64 sum accumulators into accs[0].
+// sumF64NEONFold folds the NEON float64 sum accumulators into accumulators[0].
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the accumulator list; accs[1:] are folded into accs[0].
-func sumF64NEONFold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		word := neonFADD2D(0, 0, vRegIndex(acc))
+// Takes accumulators ([]string) which is the accumulator list. The remaining accumulators
+// are
+// folded into accumulators[0].
+func sumF64NEONFold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		source, ok := vectorRegisterIndex(e, accumulator)
+		if !ok {
+			continue
+		}
+		word := neonFADD2D(0, 0, source)
 		inst(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", word), 4)
 	}
 }
@@ -358,30 +550,6 @@ func sumF64NEONReduceAndReturn(e *asmgen.Emitter) {
 	e.Blank()
 	inst(e, asmarm64.OperationFloatMove64Bits, "F0, ret+24(FP)", 5)
 	e.Instruction(asmarm64.OperationReturn)
-}
-
-// emitAddF64NEON emits the complete NEON pointwise add. The 8-doubles- per-iteration body
-// uses NEON interleaved VLD1/VST1 to load and store four 2D vectors at once, with four
-// WORD-encoded FADDs in between.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (*VectormathsARM64Arch) emitAddF64NEON(e *asmgen.Emitter) {
-	unrolled.EmitUnrolledPointwise(e, unrolled.UnrolledPointwiseSpec{
-		LabelPrefix:            "addf64neon",
-		FirstNarrowerTailLabel: "_tail2",
-		UnrollFactor:           1,
-		LanesPerSlot:           8,
-		BytesPerElement:        8,
-		BlanksBetweenSlots:     false,
-		EmitPrologue:           addF64NEONPrologue,
-		EmitOneSlotBody:        addF64NEONSlotBody,
-		EmitLoopFooter:         addF64NEONLoopFooter,
-		NarrowerTails: []func(e *asmgen.Emitter){
-			addF64NEONNarrowerTail2,
-		},
-		EmitScalarTail: addF64NEONScalarTail,
-		EmitReturn:     addF64NEONReturn,
-	})
 }
 
 // addF64NEONPrologue emits the prologue for the NEON float64 pointwise add kernel.
@@ -493,8 +661,8 @@ func dotF32NEONPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 	inst5(e, asmarm64.OperationMove64Bits, "a_len+8(FP), R2")
 	inst5(e, asmarm64.OperationMove64Bits, "b_base+24(FP), R1")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst5(e, asmarm64.OperationVectorExclusiveOr, fmt.Sprintf("%s.B16, %s.B16, %s.B16", acc, acc, acc))
+	for _, accumulator := range accumulators {
+		inst5(e, asmarm64.OperationVectorExclusiveOr, fmt.Sprintf("%s.B16, %s.B16, %s.B16", accumulator, accumulator, accumulator))
 	}
 	inst5(e, asmarm64.OperationVectorExclusiveOr, "V3.B16, V3.B16, V3.B16")
 	e.Blank()
@@ -505,16 +673,17 @@ func dotF32NEONPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 // dotF32NEONAccumBody emits one slot of the NEON float32 dot product body.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the NEON accumulator register receiving this slot's FMLA.
+// Takes accumulator (string) which is the NEON accumulator register receiving this slot's
+// FMLA.
 // Takes slotIndex (int) which gates an inline pointer-advance for slots after the first.
-func dotF32NEONAccumBody(e *asmgen.Emitter, acc string, _ int, slotIndex int) {
+func dotF32NEONAccumBody(e *asmgen.Emitter, accumulator string, _ int, slotIndex int) {
 	if slotIndex > 0 {
 		inst5(e, asmarm64.OperationAdd, "$16, R0")
 		inst5(e, asmarm64.OperationAdd, "$16, R1")
 	}
 	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V1.S4]")
 	inst5(e, asmarm64.OperationVectorLoadSingle, "(R1), [V2.S4]")
-	inst5(e, asmarm64.OperationVectorFusedMultiplyAdd, fmt.Sprintf("V1.S4, V2.S4, %s.S4", acc))
+	inst5(e, asmarm64.OperationVectorFusedMultiplyAdd, fmt.Sprintf("V1.S4, V2.S4, %s.S4", accumulator))
 }
 
 // dotF32NEONLoopFooter emits the main-loop footer shared by the dot product and squared
@@ -533,14 +702,19 @@ func dotF32NEONLoopFooter(e *asmgen.Emitter, byteStride int, labelPrefix string)
 	inst5(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, fmt.Sprintf("%s_loop%d", labelPrefix, unrollWidth))
 }
 
-// foldF32NEON folds the NEON float32 accumulators into accs[0] via WORD- encoded FADD.4S
-// instructions.
+// foldF32NEON folds the float32 accumulators into accumulators[0] with FADD.4S.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the accumulator list; accs[1:] are folded into accs[0].
-func foldF32NEON(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		word := neonFADD4S(0, 0, vRegIndex(acc))
+// Takes accumulators ([]string) which is the accumulator list. The remaining accumulators
+// are
+// folded into accumulators[0].
+func foldF32NEON(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		source, ok := vectorRegisterIndex(e, accumulator)
+		if !ok {
+			continue
+		}
+		word := neonFADD4S(0, 0, source)
 		inst5(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", word))
 	}
 }
@@ -585,28 +759,15 @@ func dotF32NEONScalarTail(e *asmgen.Emitter) {
 	e.Blank()
 }
 
-// dotF32NEONReduceAndReturn emits the horizontal reduce and return for the NEON float32
-// dot product kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (v *VectormathsARM64Arch) dotF32NEONReduceAndReturn(e *asmgen.Emitter) {
-	e.Label("dot_reduce")
-	v.emitNEONHorizontalReduce(e)
-	e.Blank()
-	inst5(e, asmarm64.OperationFloatAddScalarSingle, "F3, F0, F0")
-	e.Blank()
-	inst5(e, asmarm64.OperationFloatMove32Bits, "F0, ret+48(FP)")
-	e.Instruction(asmarm64.OperationReturn)
-}
-
 // euclidF32NEONAccumBody emits one slot of the NEON float32 squared Euclidean distance
 // main loop body. fsubWord is the precomputed FSUB.4S V1,V1,V2 encoding.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the NEON accumulator register receiving this slot's FMLA.
+// Takes accumulator (string) which is the NEON accumulator register receiving this slot's
+// FMLA.
 // Takes slotIndex (int) which gates an inline pointer-advance for slots after the first.
 // Takes fsubWord (uint32) which is the precomputed FSUB.4S V1,V1,V2 instruction encoding.
-func euclidF32NEONAccumBody(e *asmgen.Emitter, acc string, slotIndex int, fsubWord uint32) {
+func euclidF32NEONAccumBody(e *asmgen.Emitter, accumulator string, slotIndex int, fsubWord uint32) {
 	if slotIndex > 0 {
 		inst5(e, asmarm64.OperationAdd, "$16, R0")
 		inst5(e, asmarm64.OperationAdd, "$16, R1")
@@ -614,7 +775,7 @@ func euclidF32NEONAccumBody(e *asmgen.Emitter, acc string, slotIndex int, fsubWo
 	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V1.S4]")
 	inst5(e, asmarm64.OperationVectorLoadSingle, "(R1), [V2.S4]")
 	inst5(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", fsubWord))
-	inst5(e, asmarm64.OperationVectorFusedMultiplyAdd, fmt.Sprintf("V1.S4, V1.S4, %s.S4", acc))
+	inst5(e, asmarm64.OperationVectorFusedMultiplyAdd, fmt.Sprintf("V1.S4, V1.S4, %s.S4", accumulator))
 }
 
 // euclidF32NEONNarrowerLoop emits the 4-wide narrower tail loop for the NEON float32
@@ -660,99 +821,88 @@ func euclidF32NEONScalarTail(e *asmgen.Emitter) {
 	e.Blank()
 }
 
-// euclidF32NEONReduceAndReturn emits the horizontal reduce and return for the NEON
-// float32 squared Euclidean distance kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (v *VectormathsARM64Arch) euclidF32NEONReduceAndReturn(e *asmgen.Emitter) {
-	e.Label("euclid_reduce")
-	v.emitNEONHorizontalReduce(e)
-	e.Blank()
-	inst5(e, asmarm64.OperationFloatAddScalarSingle, "F3, F0, F0")
-	e.Blank()
-	inst5(e, asmarm64.OperationFloatMove32Bits, "F0, ret+48(FP)")
-	e.Instruction(asmarm64.OperationReturn)
-}
-
 // neonFADD4S returns the 32-bit instruction encoding for "FADD Vd.4S, Vn.4S, Vm.4S" - a
-// 4-lane single-precision add. Go's arm64 assembler lacks this mnemonic so the emit-site
-// calls e.Instruction("WORD $0x<hex>") with the encoded word.
+// 4-lane single-precision add.
 //
-// Takes rd, rn, rm (uint8) which are the destination, first source, and second source
-// NEON register indices (V0..V31).
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
+// Takes secondSource (uint8) which is the second source NEON register index.
 //
 // Returns the 32-bit word that encodes the FADD instruction.
-func neonFADD4S(rd, rn, rm uint8) uint32 {
-	return 0x4E20D400 | (uint32(rm) << 16) | (uint32(rn) << 5) | uint32(rd)
+func neonFADD4S(destination, firstSource, secondSource uint8) uint32 {
+	return 0x4E20D400 | (uint32(secondSource) << 16) | (uint32(firstSource) << 5) | uint32(destination)
 }
 
 // neonFSUB4S returns the 32-bit encoding for "FSUB Vd.4S, Vn.4S, Vm.4S".
 //
-// Takes rd, rn, rm (uint8) which are the destination, first source, and second source
-// NEON register indices.
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
+// Takes secondSource (uint8) which is the second source NEON register index.
 //
 // Returns the 32-bit word that encodes the FSUB instruction.
-func neonFSUB4S(rd, rn, rm uint8) uint32 {
-	return 0x4EA0D400 | (uint32(rm) << 16) | (uint32(rn) << 5) | uint32(rd)
+func neonFSUB4S(destination, firstSource, secondSource uint8) uint32 {
+	return 0x4EA0D400 | (uint32(secondSource) << 16) | (uint32(firstSource) << 5) | uint32(destination)
 }
 
 // neonFADD2D returns the 32-bit encoding for "FADD Vd.2D, Vn.2D, Vm.2D" - a 2-lane
 // double-precision add.
 //
-// Takes rd, rn, rm (uint8) which are the destination, first source, and second source
-// NEON register indices.
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
+// Takes secondSource (uint8) which is the second source NEON register index.
 //
 // Returns the 32-bit word that encodes the FADD instruction.
-func neonFADD2D(rd, rn, rm uint8) uint32 {
-	return 0x4E60D400 | (uint32(rm) << 16) | (uint32(rn) << 5) | uint32(rd)
+func neonFADD2D(destination, firstSource, secondSource uint8) uint32 {
+	return 0x4E60D400 | (uint32(secondSource) << 16) | (uint32(firstSource) << 5) | uint32(destination)
 }
 
 // neonFADDP2D returns the 32-bit encoding for "FADDP Vd.2D, Vn.2D, Vm.2D" - pairwise
 // double-precision add.
 //
-// Takes rd, rn, rm (uint8) which are the destination, first source, and second source
-// NEON register indices.
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
+// Takes secondSource (uint8) which is the second source NEON register index.
 //
 // Returns the 32-bit word that encodes the FADDP instruction.
-func neonFADDP2D(rd, rn, rm uint8) uint32 {
-	return 0x6E60D400 | (uint32(rm) << 16) | (uint32(rn) << 5) | uint32(rd)
+func neonFADDP2D(destination, firstSource, secondSource uint8) uint32 {
+	return 0x6E60D400 | (uint32(secondSource) << 16) | (uint32(firstSource) << 5) | uint32(destination)
 }
 
-// neonFMLA2D returns the 32-bit encoding for "FMLA Vd.2D, Vn.2D, Vm.2D" - a 2-lane
-// double-precision fused multiply-add: Vd.2D += Vn.2D * Vm.2D.
+// neonFMLA2D returns the 32-bit encoding for "FMLA Vd.2D, Vn.2D, Vm.2D".
 //
-// Takes rd, rn, rm (uint8) which are the destination, first source, and second source
-// NEON register indices.
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
+// Takes secondSource (uint8) which is the second source NEON register index.
 //
 // Returns the 32-bit word that encodes the FMLA instruction.
-func neonFMLA2D(rd, rn, rm uint8) uint32 {
-	return 0x4E60CC00 | (uint32(rm) << 16) | (uint32(rn) << 5) | uint32(rd)
+func neonFMLA2D(destination, firstSource, secondSource uint8) uint32 {
+	return 0x4E60CC00 | (uint32(secondSource) << 16) | (uint32(firstSource) << 5) | uint32(destination)
 }
 
 // neonFMUL2D returns the 32-bit encoding for "FMUL Vd.2D, Vn.2D, Vm.2D" - a 2-lane
 // double-precision multiply.
 //
-// Takes rd, rn, rm (uint8) which are the destination, first source, and second source
-// NEON register indices.
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
+// Takes secondSource (uint8) which is the second source NEON register index.
 //
 // Returns the 32-bit word that encodes the FMUL instruction.
-func neonFMUL2D(rd, rn, rm uint8) uint32 {
-	return 0x6E60DC00 | (uint32(rm) << 16) | (uint32(rn) << 5) | uint32(rd)
+func neonFMUL2D(destination, firstSource, secondSource uint8) uint32 {
+	return 0x6E60DC00 | (uint32(secondSource) << 16) | (uint32(firstSource) << 5) | uint32(destination)
 }
 
 // neonDUP2DFromDouble returns the 32-bit encoding for "DUP Vd.2D, Vn.D[0]" - broadcast
-// the low double of Vn to both lanes of Vd. The imm5 field is 0b01000, so the encoding is
-// fixed apart from the rn and rd register indices.
+// the low double of Vn to both lanes of Vd.
 //
-// Takes rd, rn (uint8) which are the destination and source NEON register indices.
+// Takes destination (uint8) which is the destination NEON register index.
+// Takes firstSource (uint8) which is the first source NEON register index.
 //
 // Returns the 32-bit word that encodes the DUP instruction.
-func neonDUP2DFromDouble(rd, rn uint8) uint32 {
-	return 0x4E080400 | (uint32(rn) << 5) | uint32(rd)
+func neonDUP2DFromDouble(destination, firstSource uint8) uint32 {
+	return 0x4E080400 | (uint32(firstSource) << 5) | uint32(destination)
 }
 
-// dotF64NEONPrologue emits the prologue for the NEON float64 dot product kernel: argument
-// loads, accumulator zeroing, and the unroll-width guard.
+// dotF64NEONPrologue emits the prologue for the NEON float64 dot product kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 // Takes accumulators ([]string) which lists the NEON accumulator registers to zero.
@@ -763,8 +913,8 @@ func dotF64NEONPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 	inst5(e, asmarm64.OperationMove64Bits, "a_len+8(FP), R2")
 	inst5(e, asmarm64.OperationMove64Bits, "b_base+24(FP), R1")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst5(e, asmarm64.OperationVectorExclusiveOr, fmt.Sprintf("%s.B16, %s.B16, %s.B16", acc, acc, acc))
+	for _, accumulator := range accumulators {
+		inst5(e, asmarm64.OperationVectorExclusiveOr, fmt.Sprintf("%s.B16, %s.B16, %s.B16", accumulator, accumulator, accumulator))
 	}
 	inst5(e, asmarm64.OperationVectorExclusiveOr, "V3.B16, V3.B16, V3.B16")
 	e.Blank()
@@ -774,21 +924,22 @@ func dotF64NEONPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 
 // dotF64NEONAccumBody emits one slot of the NEON float64 dot product body.
 //
-// Loads V1.2D from R0 and V2.2D from R1, then issues a WORD-encoded FMLA.2D into the
-// slot's accumulator. Slots after the first advance both pointers by 16 bytes inline so
-// the loop footer only handles the final stride.
-//
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the NEON accumulator register receiving this slot's FMLA.
+// Takes accumulator (string) which is the NEON accumulator register receiving this slot's
+// FMLA.
 // Takes slotIndex (int) which gates an inline pointer-advance for slots after the first.
-func dotF64NEONAccumBody(e *asmgen.Emitter, acc string, _ int, slotIndex int) {
+func dotF64NEONAccumBody(e *asmgen.Emitter, accumulator string, _ int, slotIndex int) {
 	if slotIndex > 0 {
 		inst5(e, asmarm64.OperationAdd, "$16, R0")
 		inst5(e, asmarm64.OperationAdd, "$16, R1")
 	}
 	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V1.D2]")
 	inst5(e, asmarm64.OperationVectorLoadSingle, "(R1), [V2.D2]")
-	word := neonFMLA2D(vRegIndex(acc), 1, 2)
+	destination, ok := vectorRegisterIndex(e, accumulator)
+	if !ok {
+		return
+	}
+	word := neonFMLA2D(destination, 1, 2)
 	inst5(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", word))
 }
 
@@ -806,14 +957,20 @@ func dotF64NEONLoopFooter(e *asmgen.Emitter, byteStride int) {
 	inst5(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, fmt.Sprintf("dotf64_loop%d", unrollWidth))
 }
 
-// dotF64NEONFold folds the NEON float64 dot product accumulators into accs[0] via
+// dotF64NEONFold folds the NEON float64 dot product accumulators into accumulators[0] via
 // WORD-encoded FADD.2D instructions.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the accumulator list; accs[1:] are folded into accs[0].
-func dotF64NEONFold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		word := neonFADD2D(0, 0, vRegIndex(acc))
+// Takes accumulators ([]string) which is the accumulator list. The remaining accumulators
+// are
+// folded into accumulators[0].
+func dotF64NEONFold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		source, ok := vectorRegisterIndex(e, accumulator)
+		if !ok {
+			continue
+		}
+		word := neonFADD2D(0, 0, source)
 		inst5(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", word))
 	}
 }
@@ -893,19 +1050,26 @@ func scaleF64NEONPrologue(e *asmgen.Emitter, unrollWidth int, firstTail string) 
 }
 
 // scaleF64NEONSlotBody emits one body slot of the NEON in-place float64 scale main loop.
-// Each slot uses its own working register so the four slots can issue independent
-// load-multiply-store streams.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes off (int) which is the slot's byte offset and selects the working register.
-func scaleF64NEONSlotBody(e *asmgen.Emitter, off int) {
+// Takes offset (int) which is the slot's byte offset and selects the working register.
+func scaleF64NEONSlotBody(e *asmgen.Emitter, offset int) {
 	registers := []string{"V0", "V1", "V2", "V3"}
-	reg := registers[off/16]
-	inst5(e, asmarm64.OperationVectorLoadSingle, fmt.Sprintf("(R0), [%s.D2]", reg))
-	word := neonFMUL2D(vRegIndex(reg), vRegIndex(reg), 7)
+	slot := offset / 16
+	if offset < 0 || slot >= len(registers) {
+		e.Fail("%w: scale slot offset %d has no working register", ErrInvalidRegister, offset)
+		return
+	}
+	register := registers[slot]
+	inst5(e, asmarm64.OperationVectorLoadSingle, fmt.Sprintf("(R0), [%s.D2]", register))
+	registerIndex, ok := vectorRegisterIndex(e, register)
+	if !ok {
+		return
+	}
+	word := neonFMUL2D(registerIndex, registerIndex, 7)
 	inst5(e, asmarm64.DirectiveWord, fmt.Sprintf("$0x%08X", word))
-	inst5(e, asmarm64.OperationVectorStoreSingle, fmt.Sprintf("[%s.D2], (R0)", reg))
-	if off+16 < 64 {
+	inst5(e, asmarm64.OperationVectorStoreSingle, fmt.Sprintf("[%s.D2], (R0)", register))
+	if offset+16 < 64 {
 		inst5(e, asmarm64.OperationAdd, "$16, R0")
 	}
 }
@@ -972,159 +1136,36 @@ func scaleF64NEONReturn(e *asmgen.Emitter) {
 	e.Instruction(asmarm64.OperationReturn)
 }
 
-// vRegIndex parses a "Vn" register name and returns its integer index. Panics on invalid
-// input - this is a generator-internal helper that receives only literal register strings
-// the caller controls.
+// vectorRegisterIndex parses a NEON register index, recording invalid names on the emitter.
+//
+// Takes e (*asmgen.Emitter) which receives any failure.
+// Takes name (string) which is a NEON register name like "V0" or "V10".
+//
+// Returns uint8 which is the register index 0..31.
+// Returns bool which is false when the name is invalid.
+func vectorRegisterIndex(e *asmgen.Emitter, name string) (uint8, bool) {
+	index, err := parseVectorRegister(name)
+	if err != nil {
+		e.Fail("%w", err)
+		return 0, false
+	}
+	return index, true
+}
+
+// parseVectorRegister parses a "Vn" register name into its index.
 //
 // Takes name (string) which is a NEON register name like "V0" or "V10".
 //
-// Returns the integer register index 0..31.
-func vRegIndex(name string) uint8 {
-	if len(name) < 2 || name[0] != 'V' {
-		panic("vRegIndex: not a V-register: " + name)
+// Returns uint8 which is the register index 0..31.
+// Returns error which wraps ErrInvalidRegister when the name is not V0 to V31.
+func parseVectorRegister(name string) (uint8, error) {
+	digits, ok := strings.CutPrefix(name, "V")
+	if !ok || digits == "" {
+		return 0, fmt.Errorf("%w: %q is not a V register", ErrInvalidRegister, name)
 	}
-	idx := 0
-	for _, c := range name[1:] {
-		if c < '0' || c > '9' {
-			panic("vRegIndex: bad digit in " + name)
-		}
-		idx = idx*10 + int(c-'0')
+	index, err := strconv.ParseUint(digits, 10, 8)
+	if err != nil || index > maxVectorRegister {
+		return 0, fmt.Errorf("%w: %q is not V0 to V31", ErrInvalidRegister, name)
 	}
-	if idx > 31 {
-		panic("vRegIndex: out of range: " + name)
-	}
-	return uint8(idx)
-}
-
-// emitNEONHorizontalReduce emits the NEON horizontal reduction sequence that collapses
-// the four float32 lanes of V0.S4 into a single scalar in F0.
-//
-// The algorithm performs two pairwise float additions (FADDP) encoded as raw WORD
-// instructions ($0x6E20D400), since the Go assembler does not support the FADDP mnemonic
-// for 4S vectors. The first FADDP reduces four lanes to two, and the second reduces two
-// lanes to one scalar in F0.
-//
-// Expects the packed accumulator in V0.S4. Produces a scalar sum in F0 (the low lane of
-// V0).
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (*VectormathsARM64Arch) emitNEONHorizontalReduce(e *asmgen.Emitter) {
-	inst5(e, asmarm64.DirectiveWord, "$0x6E20D400")
-	inst5(e, asmarm64.DirectiveWord, "$0x6E20D400")
-}
-
-// emitNormaliseSumOfSquares emits the first stage of NEON normalisation: computing the
-// sum of squares of every element.
-//
-// The vector loop loads four float32 values from (R0), squares and accumulates them into
-// V0.S4 via VFMLA (self x self). The scalar tail loop handles leftover elements,
-// accumulating into F3 via FMADDS. After both loops, the packed accumulator V0 is
-// horizontally reduced via two FADDP WORD instructions, and the scalar tail F3 is added
-// to produce a single scalar sum in F0.
-//
-// Expects the function arguments v_base+0(FP) and v_len+8(FP) on the stack frame. Uses
-// R0, R2, V0, V1, V3/F3. Produces the total sum of squares as a scalar in F0.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (v *VectormathsARM64Arch) emitNormaliseSumOfSquares(e *asmgen.Emitter) {
-	inst5(e, asmarm64.OperationMove64Bits, "v_base+0(FP), R0")
-	inst5(e, asmarm64.OperationMove64Bits, "v_len+8(FP), R2")
-	e.Blank()
-	inst5(e, asmarm64.OperationVectorExclusiveOr, "V0.B16, V0.B16, V0.B16")
-	inst5(e, asmarm64.OperationVectorExclusiveOr, "V3.B16, V3.B16, V3.B16")
-	e.Blank()
-	inst5(e, asmarm64.OperationCompare, "$4, R2")
-	inst5(e, asmarm64.OperationBranchIfLessSigned, "norm_tail")
-	e.Blank()
-	e.Label("norm_loop4")
-	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V1.S4]")
-	inst5(e, asmarm64.OperationVectorFusedMultiplyAdd, "V1.S4, V1.S4, V0.S4")
-	inst5(e, asmarm64.OperationAdd, "$16, R0")
-	inst5(e, asmarm64.OperationSubtract, "$4, R2")
-	inst5(e, asmarm64.OperationCompare, "$4, R2")
-	inst5(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, "norm_loop4")
-	e.Blank()
-	e.Label("norm_tail")
-	inst5(e, asmarm64.OperationCompareAndBranchIfZero, "R2, norm_reduce")
-	e.Blank()
-	e.Label("norm_tail_loop")
-	inst5(e, asmarm64.OperationFloatMove32Bits, "(R0), F1")
-	inst5(e, asmarm64.OperationFloatMultiplyAddScalarSingle, "F1, F3, F1, F3")
-	inst5(e, asmarm64.OperationAdd, "$4, R0")
-	inst5(e, asmarm64.OperationSubtract, "$1, R2")
-	inst5(e, asmarm64.OperationCompareAndBranchIfNotZero, "R2, norm_tail_loop")
-	e.Blank()
-
-	e.Label("norm_reduce")
-	v.emitNEONHorizontalReduce(e)
-	e.Blank()
-	inst5(e, asmarm64.OperationFloatAddScalarSingle, "F3, F0, F0")
-	e.Blank()
-}
-
-// emitNormaliseZeroCheckAndReciprocalSqrt emits the second stage of NEON normalisation:
-// the zero-vector check and reciprocal square root computation.
-//
-// If the sum of squares in F0 is zero (checked by copying it into R3 and testing with
-// CBZ), the function jumps to norm_done, leaving the zero vector unchanged. Otherwise,
-// FSQRTS computes the square root, and the reciprocal (1.0/sqrt) is computed via FDIVS.
-// The reciprocal is then broadcast to all four lanes of V1.S4 via a DUP instruction
-// encoded as WORD $0x4E040421.
-//
-// Expects the sum of squares as a scalar in F0. Produces the reciprocal norm broadcast in
-// V1.S4 (and F1), or jumps to norm_done if the vector is zero.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (*VectormathsARM64Arch) emitNormaliseZeroCheckAndReciprocalSqrt(e *asmgen.Emitter) {
-	inst5(e, asmarm64.OperationFloatMove32Bits, "F0, R3")
-	inst5(e, asmarm64.OperationCompareAndBranchIfZero, "R3, norm_done")
-	inst5(e, asmarm64.OperationFloatSquareRootScalarSingle, "F0, F0")
-	inst5(e, asmarm64.OperationFloatMove32Bits, "$1.0, F1")
-	inst5(e, asmarm64.OperationFloatDivideScalarSingle, "F0, F1, F1")
-	inst5(e, asmarm64.DirectiveWord, "$0x4E040421")
-	e.Blank()
-}
-
-// emitNormaliseWriteBack emits the third stage of NEON normalisation: multiplying every
-// element by the reciprocal norm and writing the results back in place.
-//
-// The vector loop loads four float32 values from (R0) via VLD1, multiplies by the
-// broadcast reciprocal in V1.S4 via a FMUL instruction encoded as WORD $0x6E21DC42, and
-// stores back via VST1. The scalar tail loop handles leftover elements using FMULS with
-// F1. Both loops re-read v_base and v_len from the stack frame since R0 and R2 were
-// consumed during the sum-of-squares stage.
-//
-// Expects the broadcast reciprocal norm in V1.S4 (and F1) and the function arguments
-// v_base+0(FP) and v_len+8(FP) on the stack frame. Uses R0, R2, V2/F2 as scratch.
-// Produces the normalised vector written in place at v_base.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func (*VectormathsARM64Arch) emitNormaliseWriteBack(e *asmgen.Emitter) {
-	inst5(e, asmarm64.OperationMove64Bits, "v_base+0(FP), R0")
-	inst5(e, asmarm64.OperationMove64Bits, "v_len+8(FP), R2")
-	inst5(e, asmarm64.OperationCompare, "$4, R2")
-	inst5(e, asmarm64.OperationBranchIfLessSigned, "norm_write_tail")
-	e.Blank()
-	e.Label("norm_write_loop4")
-	inst5(e, asmarm64.OperationVectorLoadSingle, "(R0), [V2.S4]")
-	inst5(e, asmarm64.DirectiveWord, "$0x6E21DC42")
-	inst5(e, asmarm64.OperationVectorStoreSingle, "[V2.S4], (R0)")
-	inst5(e, asmarm64.OperationAdd, "$16, R0")
-	inst5(e, asmarm64.OperationSubtract, "$4, R2")
-	inst5(e, asmarm64.OperationCompare, "$4, R2")
-	inst5(e, asmarm64.OperationBranchIfGreaterOrEqualSigned, "norm_write_loop4")
-	e.Blank()
-	e.Label("norm_write_tail")
-	inst5(e, asmarm64.OperationCompareAndBranchIfZero, "R2, norm_done")
-	e.Blank()
-	e.Label("norm_write_tail_loop")
-	inst5(e, asmarm64.OperationFloatMove32Bits, "(R0), F2")
-	inst5(e, asmarm64.OperationFloatMultiplyScalarSingle, "F1, F2, F2")
-	inst5(e, asmarm64.OperationFloatMove32Bits, "F2, (R0)")
-	inst5(e, asmarm64.OperationAdd, "$4, R0")
-	inst5(e, asmarm64.OperationSubtract, "$1, R2")
-	inst5(e, asmarm64.OperationCompareAndBranchIfNotZero, "R2, norm_write_tail_loop")
-	e.Blank()
-	e.Label("norm_done")
-	e.Instruction(asmarm64.OperationReturn)
+	return uint8(index), nil
 }

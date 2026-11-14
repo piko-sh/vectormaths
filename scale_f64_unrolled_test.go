@@ -20,9 +20,10 @@ package vectormaths
 
 import (
 	"fmt"
-	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -41,19 +42,16 @@ func TestScaleF64ProductionBoundaries(t *testing.T) {
 			t.Parallel()
 			rng := rand.New(rand.NewPCG(uint64(length)*0x9E3779B97F4A7C15+1, 0xFEEDFACEDEADC0DE))
 			original := make([]float64, length)
-			for i := range original {
-				original[i] = rng.Float64()*2 - 1
+			for index := range original {
+				original[index] = rng.Float64()*2 - 1
 			}
 			coefficient := rng.Float64()*2 - 1
 			work := make([]float64, length)
 			copy(work, original)
 			ScaleF64(work, coefficient)
-			for i := range work {
-				want := original[i] * coefficient
-				if math.Abs(work[i]-want) > 1e-12 {
-					t.Fatalf("dim=%d index=%d: ScaleF64 got %v want %v",
-						length, i, work[i], want)
-				}
+			for index := range work {
+				want := original[index] * coefficient
+				require.InDeltaf(t, want, work[index], 1e-12, "dim=%d index=%d: ScaleF64 got %v want %v", length, index, work[index], want)
 			}
 		})
 	}
@@ -64,9 +62,8 @@ func BenchmarkScaleF64_Production(b *testing.B) {
 		b.Run(fmt.Sprintf("dim=%d", dim), func(b *testing.B) {
 			work := makeF64Bench(dim, 5, 6)
 			coefficient := 1.0000001
-			b.ResetTimer()
 			b.SetBytes(int64(dim) * 8 * 2)
-			for range b.N {
+			for b.Loop() {
 				ScaleF64(work, coefficient)
 			}
 		})

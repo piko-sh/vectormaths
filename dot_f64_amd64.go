@@ -59,19 +59,16 @@ func dotF64SSE(a, b []float64) float64
 //go:noescape
 func dotF64AVX2(a, b []float64) float64
 
-// DotF64 computes the scalar dot product of two []float64 slices.
+// DotF64 computes the dot product of two float64 slices.
 //
-// Dispatches at runtime to the widest SIMD variant the CPU supports. Empirically AVX2 is
-// not always the winner on memory-bandwidth-bound workloads (it triggers AVX frequency
-// throttling on many Intel parts and adds the SSE/AVX-mode transition penalty), so the
-// dispatcher prefers AVX2 only when present.
+// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
 //
-// Takes a, b ([]float64) which are the equal-length operand vectors. Caller is
-// responsible for length equality; iteration covers min(len(a), len(b)) only when the
-// kernel checks via a_len.
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
 //
-// Returns the dot product sum(a[i]*b[i]).
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 func DotF64(a, b []float64) float64 {
+	requireEqualLengths("DotF64", len(a), len(b))
 	if hasAVX2F64 {
 		return dotF64AVX2(a, b)
 	}

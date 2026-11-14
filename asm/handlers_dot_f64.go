@@ -20,6 +20,8 @@ package asm
 
 import (
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 // dotF64Handlers returns the handler definitions for the float64 dot product SIMD
@@ -32,6 +34,7 @@ func dotF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		handlerDotF64SSE(),
 		handlerDotF64AVX2(),
 		handlerDotF64NEON(),
+		handlerDotF64WASM(),
 	}
 }
 
@@ -47,7 +50,7 @@ func handlerDotF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-56", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitDotF64(emitter, "SSE")
+			architecture.EmitDotF64(emitter, simdvariant.SSE)
 		},
 	}
 }
@@ -64,7 +67,7 @@ func handlerDotF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-56", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitDotF64(emitter, "AVX2")
+			architecture.EmitDotF64(emitter, simdvariant.AVX2)
 		},
 	}
 }
@@ -81,7 +84,7 @@ func handlerDotF64NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-56", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitDotF64(emitter, "NEON")
+			architecture.EmitDotF64(emitter, simdvariant.NEON)
 		},
 	}
 }

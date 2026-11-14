@@ -30,16 +30,16 @@ import (
 
 func scalarDotF32(a, b []float32) float32 {
 	var sum float64
-	for i := range a {
-		sum += float64(a[i]) * float64(b[i])
+	for index := range a {
+		sum += float64(a[index]) * float64(b[index])
 	}
 	return float32(sum)
 }
 
 func scalarEuclidSqF32(a, b []float32) float32 {
 	var sum float64
-	for i := range a {
-		diff := float64(a[i]) - float64(b[i])
+	for index := range a {
+		diff := float64(a[index]) - float64(b[index])
 		sum += diff * diff
 	}
 	return float32(sum)
@@ -185,10 +185,10 @@ func TestDotF32_CrossVerify(t *testing.T) {
 	randomSource := rand.New(rand.NewPCG(42, 42>>1|1))
 	sizes := []int{0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 128, 255, 256, 768, 1536}
 
-	for _, n := range sizes {
-		t.Run(fmt.Sprintf("n=%d", n), func(t *testing.T) {
-			a := randomVector(randomSource, n)
-			b := randomVector(randomSource, n)
+	for _, dimension := range sizes {
+		t.Run(fmt.Sprintf("n=%d", dimension), func(t *testing.T) {
+			a := randomVector(randomSource, dimension)
+			b := randomVector(randomSource, dimension)
 
 			got := dotF32(a, b)
 			want := scalarDotF32(a, b)
@@ -200,7 +200,7 @@ func TestDotF32_CrossVerify(t *testing.T) {
 
 			relErr := math.Abs(float64(got-want)) / math.Abs(float64(want))
 			require.Less(t, relErr, 1e-4,
-				"n=%d: got=%v want=%v relErr=%v", n, got, want, relErr)
+				"n=%d: got=%v want=%v relErr=%v", dimension, got, want, relErr)
 		})
 	}
 }
@@ -209,10 +209,10 @@ func TestEuclidSqF32_CrossVerify(t *testing.T) {
 	randomSource := rand.New(rand.NewPCG(99, 99>>1|1))
 	sizes := []int{0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 128, 255, 256, 768, 1536}
 
-	for _, n := range sizes {
-		t.Run(fmt.Sprintf("n=%d", n), func(t *testing.T) {
-			a := randomVector(randomSource, n)
-			b := randomVector(randomSource, n)
+	for _, dimension := range sizes {
+		t.Run(fmt.Sprintf("n=%d", dimension), func(t *testing.T) {
+			a := randomVector(randomSource, dimension)
+			b := randomVector(randomSource, dimension)
 
 			got := euclidSqF32Kern(a, b)
 			want := scalarEuclidSqF32(a, b)
@@ -224,7 +224,7 @@ func TestEuclidSqF32_CrossVerify(t *testing.T) {
 
 			relErr := math.Abs(float64(got-want)) / math.Abs(float64(want))
 			require.Less(t, relErr, 1e-4,
-				"n=%d: got=%v want=%v relErr=%v", n, got, want, relErr)
+				"n=%d: got=%v want=%v relErr=%v", dimension, got, want, relErr)
 		})
 	}
 }
@@ -254,7 +254,6 @@ func BenchmarkDotF32(b *testing.B) {
 			a := randomVector(randomSource, dim)
 			v := randomVector(randomSource, dim)
 
-			b.ResetTimer()
 			b.ReportAllocs()
 
 			for b.Loop() {
@@ -272,7 +271,6 @@ func BenchmarkEuclidSqF32(b *testing.B) {
 			a := randomVector(randomSource, dim)
 			v := randomVector(randomSource, dim)
 
-			b.ResetTimer()
 			b.ReportAllocs()
 
 			for b.Loop() {
@@ -290,7 +288,6 @@ func BenchmarkCosineSimilarity(b *testing.B) {
 			a := randomVector(randomSource, dim)
 			v := randomVector(randomSource, dim)
 
-			b.ResetTimer()
 			b.ReportAllocs()
 
 			for b.Loop() {
@@ -345,14 +342,14 @@ func TestNormaliseF32(t *testing.T) {
 	})
 
 	sizes := []int{4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33}
-	for _, n := range sizes {
-		t.Run(fmt.Sprintf("size_%d_magnitude_is_one", n), func(t *testing.T) {
+	for _, dimension := range sizes {
+		t.Run(fmt.Sprintf("size_%d_magnitude_is_one", dimension), func(t *testing.T) {
 			randomSource := rand.New(rand.NewPCG(42, 42>>1|1))
-			v := randomVector(randomSource, n)
+			v := randomVector(randomSource, dimension)
 			NormaliseF32(v)
 			magnitude := NormF32(v)
 			assert.InDelta(t, 1.0, magnitude, 1e-4,
-				"n=%d: magnitude after normalisation should be ~1.0, got %v", n, magnitude)
+				"n=%d: magnitude after normalisation should be ~1.0, got %v", dimension, magnitude)
 		})
 	}
 }
@@ -361,24 +358,24 @@ func TestNormaliseF32_CrossVerify(t *testing.T) {
 	randomSource := rand.New(rand.NewPCG(99, 99>>1|1))
 	sizes := []int{1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 128, 255, 256, 768, 1536}
 
-	for _, n := range sizes {
-		t.Run(fmt.Sprintf("n=%d", n), func(t *testing.T) {
-			simdVector := randomVector(randomSource, n)
-			referenceVector := make([]float32, n)
+	for _, dimension := range sizes {
+		t.Run(fmt.Sprintf("n=%d", dimension), func(t *testing.T) {
+			simdVector := randomVector(randomSource, dimension)
+			referenceVector := make([]float32, dimension)
 			copy(referenceVector, simdVector)
 
 			NormaliseF32(simdVector)
 			scalarNormaliseF32(referenceVector)
 
-			for i := range simdVector {
-				if referenceVector[i] == 0 {
-					assert.InDelta(t, 0.0, simdVector[i], 1e-6,
-						"n=%d i=%d", n, i)
+			for index := range simdVector {
+				if referenceVector[index] == 0 {
+					assert.InDelta(t, 0.0, simdVector[index], 1e-6,
+						"n=%d i=%d", dimension, index)
 					continue
 				}
-				relErr := math.Abs(float64(simdVector[i]-referenceVector[i])) / math.Abs(float64(referenceVector[i]))
+				relErr := math.Abs(float64(simdVector[index]-referenceVector[index])) / math.Abs(float64(referenceVector[index]))
 				require.Less(t, relErr, 1e-4,
-					"n=%d i=%d: got=%v want=%v relErr=%v", n, i, simdVector[i], referenceVector[i], relErr)
+					"n=%d i=%d: got=%v want=%v relErr=%v", dimension, index, simdVector[index], referenceVector[index], relErr)
 			}
 		})
 	}
@@ -406,7 +403,6 @@ func BenchmarkNormaliseF32(b *testing.B) {
 			randomSource := rand.New(rand.NewPCG(42, 42>>1|1))
 			v := randomVector(randomSource, dim)
 
-			b.ResetTimer()
 			b.ReportAllocs()
 
 			for b.Loop() {
@@ -418,7 +414,6 @@ func BenchmarkNormaliseF32(b *testing.B) {
 			randomSource := rand.New(rand.NewPCG(42, 42>>1|1))
 			v := randomVector(randomSource, dim)
 
-			b.ResetTimer()
 			b.ReportAllocs()
 
 			for b.Loop() {
@@ -437,15 +432,15 @@ func scalarNormaliseF32(v []float32) {
 		return
 	}
 	reciprocalSqrt := 1.0 / math.Sqrt(sum)
-	for i := range v {
-		v[i] = float32(float64(v[i]) * reciprocalSqrt)
+	for index := range v {
+		v[index] = float32(float64(v[index]) * reciprocalSqrt)
 	}
 }
 
-func randomVector(randomSource *rand.Rand, n int) []float32 {
-	v := make([]float32, n)
-	for i := range v {
-		v[i] = randomSource.Float32()*2 - 1
+func randomVector(randomSource *rand.Rand, dimension int) []float32 {
+	v := make([]float32, dimension)
+	for index := range v {
+		v[index] = randomSource.Float32()*2 - 1
 	}
 	return v
 }

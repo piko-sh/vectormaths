@@ -20,6 +20,8 @@ package asm
 
 import (
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 // scaleF64Handlers returns the handler definitions for the in-place float64
@@ -32,6 +34,7 @@ func scaleF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] 
 		handlerScaleF64SSE(),
 		handlerScaleF64AVX2(),
 		handlerScaleF64NEON(),
+		handlerScaleF64WASM(),
 	}
 }
 
@@ -47,7 +50,7 @@ func handlerScaleF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] 
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitScaleF64(emitter, "SSE")
+			architecture.EmitScaleF64(emitter, simdvariant.SSE)
 		},
 	}
 }
@@ -64,7 +67,7 @@ func handlerScaleF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort]
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitScaleF64(emitter, "AVX2")
+			architecture.EmitScaleF64(emitter, simdvariant.AVX2)
 		},
 	}
 }
@@ -81,7 +84,7 @@ func handlerScaleF64NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort]
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitScaleF64(emitter, "NEON")
+			architecture.EmitScaleF64(emitter, simdvariant.NEON)
 		},
 	}
 }

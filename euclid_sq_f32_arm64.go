@@ -29,5 +29,5 @@ package vectormaths
 //
 // Returns float32 which is the squared Euclidean distance between the vectors.
 //
-// go:noescape
+//go:noescape
 func euclidSqF32Kern(a, b []float32) float32

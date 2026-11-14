@@ -20,6 +20,8 @@ package asm
 
 import (
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 // euclideanDistanceHandlers returns the handler definitions for the squared Euclidean
@@ -32,6 +34,7 @@ func euclideanDistanceHandlers() []asmgen.HandlerDefinition[VectormathsArchitect
 		handlerEuclidSqF32SSE(),
 		handlerEuclidSqF32AVX2(),
 		handlerEuclidSqF32NEON(),
+		handlerEuclidSqF32WASM(),
 	}
 }
 
@@ -47,7 +50,7 @@ func handlerEuclidSqF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePor
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitEuclideanDistanceSquared(emitter, "SSE")
+			architecture.EmitEuclideanDistanceSquared(emitter, simdvariant.SSE)
 		},
 	}
 }
@@ -64,7 +67,7 @@ func handlerEuclidSqF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePo
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitEuclideanDistanceSquared(emitter, "AVX2")
+			architecture.EmitEuclideanDistanceSquared(emitter, simdvariant.AVX2)
 		},
 	}
 }
@@ -81,7 +84,7 @@ func handlerEuclidSqF32NEON() asmgen.HandlerDefinition[VectormathsArchitecturePo
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitEuclideanDistanceSquared(emitter, "NEON")
+			architecture.EmitEuclideanDistanceSquared(emitter, simdvariant.NEON)
 		},
 	}
 }

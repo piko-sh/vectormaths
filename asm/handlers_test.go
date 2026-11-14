@@ -40,8 +40,8 @@ func TestVectormathsFileGroupsReturnsAllExpectedGroups(t *testing.T) {
 		"asm_scale_f64",
 	}
 
-	for i, group := range groups {
-		assert.Equal(t, expectedBaseNames[i], group.BaseName, "group %d base name mismatch", i)
+	for index, group := range groups {
+		assert.Equal(t, expectedBaseNames[index], group.BaseName, "group %d base name mismatch", index)
 	}
 }
 
@@ -49,9 +49,9 @@ func TestAllVectormathsHandlersHaveRequiredFields(t *testing.T) {
 	groups := FileGroups()
 
 	for _, group := range groups {
-		for i, handler := range group.Handlers {
+		for index, handler := range group.Handlers {
 			t.Run(group.BaseName+"/"+handler.Name, func(t *testing.T) {
-				assert.NotEmpty(t, handler.Name, "handler %d in %s has empty Name", i, group.BaseName)
+				assert.NotEmpty(t, handler.Name, "handler %d in %s has empty Name", index, group.BaseName)
 
 				hasComment := handler.Comment != "" || handler.CommentFunction != nil
 				assert.True(t, hasComment, "handler %q in %s has neither Comment nor CommentFunction", handler.Name, group.BaseName)
@@ -68,13 +68,13 @@ func TestVectormathsHandlerCounts(t *testing.T) {
 	groups := FileGroups()
 
 	expectedCounts := map[string]int{
-		"asm_dot_f32":       3,
-		"asm_euclid_sq_f32": 3,
-		"asm_normalise_f32": 3,
-		"asm_sum_f64":       3,
-		"asm_add_f64":       3,
-		"asm_dot_f64":       3,
-		"asm_scale_f64":     3,
+		"asm_dot_f32":       4,
+		"asm_euclid_sq_f32": 4,
+		"asm_normalise_f32": 4,
+		"asm_sum_f64":       4,
+		"asm_add_f64":       4,
+		"asm_dot_f64":       4,
+		"asm_scale_f64":     4,
 	}
 
 	for _, group := range groups {

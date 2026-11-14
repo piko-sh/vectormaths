@@ -22,8 +22,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 func emitToString(fn func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter)) string {
@@ -35,7 +38,7 @@ func emitToString(fn func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter)) 
 
 func TestEmitDotProductSSE(t *testing.T) {
 	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitDotProduct(emitter, "SSE")
+		arch.EmitDotProduct(emitter, simdvariant.SSE)
 	})
 
 	assert.Contains(t, output, "XORPS")
@@ -49,7 +52,7 @@ func TestEmitDotProductSSE(t *testing.T) {
 
 func TestEmitDotProductAVX2(t *testing.T) {
 	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitDotProduct(emitter, "AVX2")
+		arch.EmitDotProduct(emitter, simdvariant.AVX2)
 	})
 
 	assert.Contains(t, output, "VMOVUPS")
@@ -62,7 +65,7 @@ func TestEmitDotProductAVX2(t *testing.T) {
 
 func TestEmitEuclideanDistanceSquaredSSE(t *testing.T) {
 	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitEuclideanDistanceSquared(emitter, "SSE")
+		arch.EmitEuclideanDistanceSquared(emitter, simdvariant.SSE)
 	})
 
 	assert.Contains(t, output, "SUBPS")
@@ -72,7 +75,7 @@ func TestEmitEuclideanDistanceSquaredSSE(t *testing.T) {
 
 func TestEmitEuclideanDistanceSquaredAVX2(t *testing.T) {
 	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitEuclideanDistanceSquared(emitter, "AVX2")
+		arch.EmitEuclideanDistanceSquared(emitter, simdvariant.AVX2)
 	})
 
 	assert.Contains(t, output, "VSUBPS")
@@ -83,7 +86,7 @@ func TestEmitEuclideanDistanceSquaredAVX2(t *testing.T) {
 
 func TestEmitNormaliseSSE(t *testing.T) {
 	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitNormalise(emitter, "SSE")
+		arch.EmitNormalise(emitter, simdvariant.SSE)
 	})
 
 	assert.Contains(t, output, "SQRTSS")
@@ -95,7 +98,7 @@ func TestEmitNormaliseSSE(t *testing.T) {
 
 func TestEmitNormaliseAVX2(t *testing.T) {
 	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitNormalise(emitter, "AVX2")
+		arch.EmitNormalise(emitter, simdvariant.AVX2)
 	})
 
 	assert.Contains(t, output, "VSQRTSS")
@@ -105,10 +108,51 @@ func TestEmitNormaliseAVX2(t *testing.T) {
 	assert.Contains(t, output, "RET")
 }
 
-func TestEmitDotProduct_UnknownVariant(t *testing.T) {
-	output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
-		arch.EmitDotProduct(emitter, "NEON")
-	})
+func TestEmitRecordsUnsupportedVariants(t *testing.T) {
+	t.Parallel()
 
-	assert.Empty(t, output, "expected empty output for unsupported variant")
+	emitters := map[string]func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter, variant simdvariant.Variant){
+		"EmitDotProduct":               (*VectormathsAMD64Arch).EmitDotProduct,
+		"EmitEuclideanDistanceSquared": (*VectormathsAMD64Arch).EmitEuclideanDistanceSquared,
+		"EmitNormalise":                (*VectormathsAMD64Arch).EmitNormalise,
+		"EmitSum":                      (*VectormathsAMD64Arch).EmitSum,
+		"EmitAdd":                      (*VectormathsAMD64Arch).EmitAdd,
+		"EmitDotF64":                   (*VectormathsAMD64Arch).EmitDotF64,
+		"EmitScaleF64":                 (*VectormathsAMD64Arch).EmitScaleF64,
+	}
+	for name, emit := range emitters {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			emitter := asmgen.NewEmitter()
+			emit(New(), emitter, simdvariant.NEON)
+			require.ErrorIs(t, emitter.Err(), simdvariant.ErrUnknownVariant)
+			assert.Contains(t, emitter.Err().Error(), name)
+			assert.Zero(t, emitter.Len(), "an unsupported variant must not emit a body")
+		})
+	}
+}
+
+func TestEveryKernelEmitsACompleteBody(t *testing.T) {
+	t.Parallel()
+
+	emitters := map[string]func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter, variant simdvariant.Variant){
+		"EmitDotProduct":               (*VectormathsAMD64Arch).EmitDotProduct,
+		"EmitEuclideanDistanceSquared": (*VectormathsAMD64Arch).EmitEuclideanDistanceSquared,
+		"EmitNormalise":                (*VectormathsAMD64Arch).EmitNormalise,
+		"EmitSum":                      (*VectormathsAMD64Arch).EmitSum,
+		"EmitAdd":                      (*VectormathsAMD64Arch).EmitAdd,
+		"EmitDotF64":                   (*VectormathsAMD64Arch).EmitDotF64,
+		"EmitScaleF64":                 (*VectormathsAMD64Arch).EmitScaleF64,
+	}
+	for _, variant := range []simdvariant.Variant{simdvariant.SSE, simdvariant.AVX2} {
+		for name, emit := range emitters {
+			t.Run(variant.String()+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				emitter := asmgen.NewEmitter()
+				emit(New(), emitter, variant)
+				require.NoError(t, emitter.Err())
+				assert.Contains(t, emitter.String(), "RET")
+			})
+		}
+	}
 }

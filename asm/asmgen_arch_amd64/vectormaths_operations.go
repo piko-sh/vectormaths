@@ -22,28 +22,26 @@ import (
 	"piko.sh/asmgen"
 	"piko.sh/asmgen/asmamd64"
 
+	"piko.sh/vectormaths/asm/simdvariant"
 	"piko.sh/vectormaths/asm/unrolled"
 )
 
-// amd64VectormathsOps implements VectormathsOperationsPort for x86-64. Each method emits
-// the complete function body (after the TEXT directive) for a SIMD vectormaths kernel in
-// the requested variant.
+// amd64VectormathsOps holds the x86-64 vectormaths kernel emitters.
 type amd64VectormathsOps struct{}
-
-var (
-	_ asmgen.VectormathsOperationsPort = (*amd64VectormathsOps)(nil)
-)
 
 // EmitDotProduct emits the dot product function body for the given SIMD variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitDotProduct(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitDotProduct(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitDotProductSSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitDotProductAVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitDotProduct", variant)
 	}
 }
 
@@ -51,13 +49,16 @@ func (v *amd64VectormathsOps) EmitDotProduct(e *asmgen.Emitter, variant string) 
 // given SIMD variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitEuclideanDistanceSquared(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitEuclideanDistanceSquared(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitEuclideanDistanceSquaredSSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitEuclideanDistanceSquaredAVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitEuclideanDistanceSquared", variant)
 	}
 }
 
@@ -65,52 +66,64 @@ func (v *amd64VectormathsOps) EmitEuclideanDistanceSquared(e *asmgen.Emitter, va
 // variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitNormalise(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitNormalise(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitNormaliseSSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitNormaliseAVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitNormalise", variant)
 	}
 }
 
 // EmitSum emits the float64 slice sum function body for the given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitSum(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitSum(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitSumF64SSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitSumF64AVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitSum", variant)
 	}
 }
 
 // EmitAdd emits the float64 pointwise add function body for the given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitAdd(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitAdd(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitAddF64SSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitAddF64AVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitAdd", variant)
 	}
 }
 
 // EmitDotF64 emits the float64 dot product function body for the given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitDotF64(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitDotF64(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitDotF64SSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitDotF64AVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitDotF64", variant)
 	}
 }
 
@@ -118,13 +131,16 @@ func (v *amd64VectormathsOps) EmitDotF64(e *asmgen.Emitter, variant string) {
 // given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (v *amd64VectormathsOps) EmitScaleF64(e *asmgen.Emitter, variant string) {
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (v *amd64VectormathsOps) EmitScaleF64(e *asmgen.Emitter, variant simdvariant.Variant) {
 	switch variant {
-	case "SSE":
+	case simdvariant.SSE:
 		v.emitScaleF64SSE(e)
-	case "AVX2":
+	case simdvariant.AVX2:
 		v.emitScaleF64AVX2(e)
+	default:
+		simdvariant.Unsupported(e, "EmitScaleF64", variant)
 	}
 }
 
@@ -145,8 +161,8 @@ func (v *amd64VectormathsOps) emitDotF64SSE(e *asmgen.Emitter) {
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			dotF64SSEPrologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			dotF64SSEAccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			dotF64SSEAccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   dotF64SSELoopFooter,
 		EmitFold:         dotF64SSEFold,
@@ -175,8 +191,8 @@ func (v *amd64VectormathsOps) emitDotF64AVX2(e *asmgen.Emitter) {
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			dotF64AVX2Prologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			dotF64AVX2AccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			dotF64AVX2AccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   dotF64AVX2LoopFooter,
 		EmitFold:         dotF64AVX2Fold,
@@ -313,8 +329,8 @@ func (v *amd64VectormathsOps) emitSumF64SSE(e *asmgen.Emitter) {
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			sumF64SSEPrologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			sumF64SSEAccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			sumF64SSEAccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   sumF64SSELoopFooter,
 		EmitFold:         sumF64SSEFold,
@@ -342,8 +358,8 @@ func (v *amd64VectormathsOps) emitSumF64AVX2(e *asmgen.Emitter) {
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			sumF64AVX2Prologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			sumF64AVX2AccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			sumF64AVX2AccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   sumF64AVX2LoopFooter,
 		EmitFold:         sumF64AVX2Fold,
@@ -409,8 +425,8 @@ func (v *amd64VectormathsOps) emitDotProductSSE(e *asmgen.Emitter) {
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			dotProductSSEPrologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			dotProductSSEAccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			dotProductSSEAccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   dotProductSSELoopFooter,
 		EmitFold:         dotProductSSEFold,
@@ -439,8 +455,8 @@ func (v *amd64VectormathsOps) emitDotProductAVX2(e *asmgen.Emitter) {
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			dotProductAVX2Prologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			dotProductAVX2AccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			dotProductAVX2AccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   dotProductAVX2LoopFooter,
 		EmitFold:         dotProductAVX2Fold,
@@ -468,8 +484,8 @@ func (v *amd64VectormathsOps) emitEuclideanDistanceSquaredSSE(e *asmgen.Emitter)
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			euclidSSEPrologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			euclidSSEAccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			euclidSSEAccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   euclidSSELoopFooter,
 		EmitFold:         euclidSSEFold,
@@ -498,8 +514,8 @@ func (v *amd64VectormathsOps) emitEuclideanDistanceSquaredAVX2(e *asmgen.Emitter
 		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
 			euclidAVX2Prologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
 		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, acc string, off int, _ int) {
-			euclidAVX2AccumBody(e, acc, off)
+		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
+			euclidAVX2AccumBody(e, accumulator, offset)
 		},
 		EmitLoopFooter:   euclidAVX2LoopFooter,
 		EmitFold:         euclidAVX2Fold,

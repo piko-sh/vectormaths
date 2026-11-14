@@ -25,21 +25,23 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestDotF64KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		name string
-		fn   func(a, b []float64) float64
+		function func(a, b []float64) float64
+		name     string
 	}{
-		{"SSE", dotF64SSE},
-		{"AVX2", dotF64AVX2},
+		{function: dotF64SSE, name: "SSE"},
+		{function: dotF64AVX2, name: "AVX2"},
 	}
 
-	for _, k := range kernels {
-		t.Run(k.name, func(t *testing.T) {
+	for _, kernel := range kernels {
+		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
 			for _, length := range dotF64UnrolledBoundaryDims {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
@@ -47,17 +49,14 @@ func TestDotF64KernelBoundariesAMD64(t *testing.T) {
 					rng := rand.New(rand.NewPCG(uint64(length)*0x9E3779B97F4A7C15+3, 0xDEADBEEFCAFEBABE))
 					a := make([]float64, length)
 					b := make([]float64, length)
-					for i := range a {
-						a[i] = rng.Float64()*2 - 1
-						b[i] = rng.Float64()*2 - 1
+					for index := range a {
+						a[index] = rng.Float64()*2 - 1
+						b[index] = rng.Float64()*2 - 1
 					}
 					want := kahanDotF64(a, b)
-					got := k.fn(a, b)
+					got := kernel.function(a, b)
 					tolerance := math.Max(1e-9, math.Abs(want)*1e-12)
-					if math.Abs(got-want) > tolerance {
-						t.Fatalf("%s dim=%d: got %v want %v (diff=%g, tol=%g)",
-							k.name, length, got, want, math.Abs(got-want), tolerance)
-					}
+					require.InDeltaf(t, want, got, tolerance, "%s dim=%d: got %v want %v (diff=%g, tol=%g)", kernel.name, length, got, want, math.Abs(got-want), tolerance)
 				})
 			}
 		})

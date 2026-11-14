@@ -20,12 +20,16 @@
 
 package vectormaths
 
-// AddF64 writes dst[i] = a[i] + b[i] on architectures piko does not ship hand-written
-// SIMD for. Pure Go fallback.
+// AddF64 writes dst[i] = a[i] + b[i] for every element.
+//
+// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
 //
 // Takes dst ([]float64) which is the destination slice.
-// Takes a, b ([]float64) which are the operand slices.
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
 func AddF64(dst, a, b []float64) {
+	requireEqualLengths("AddF64", len(dst), len(a))
+	requireEqualLengths("AddF64", len(dst), len(b))
 	for i := range dst {
 		dst[i] = a[i] + b[i]
 	}

@@ -16,7 +16,7 @@
 // oppression. We built this to empower people, not to enable those who would
 // strip others of their rights and dignity.
 
-//go:build safe || (js && wasm)
+//go:build safe || (js && wasm && nosimd)
 
 package vectormaths
 

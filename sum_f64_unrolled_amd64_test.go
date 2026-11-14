@@ -24,6 +24,8 @@ import (
 	"fmt"
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -40,27 +42,24 @@ func TestSumF64KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		name string
-		fn   func(a []float64) float64
+		function func(a []float64) float64
+		name     string
 	}{
-		{"SSE", sumF64SSE},
-		{"AVX2", sumF64AVX2},
+		{function: sumF64SSE, name: "SSE"},
+		{function: sumF64AVX2, name: "AVX2"},
 	}
 
-	for _, k := range kernels {
-		t.Run(k.name, func(t *testing.T) {
+	for _, kernel := range kernels {
+		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
 			for _, length := range sumF64KernelBoundaryDimsAMD64 {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
 					t.Parallel()
 					a := makeSumF64Input(length, uint64(length)*0x9E3779B97F4A7C15+6, 0xBADF00DCAFEBABE)
 					want := kahanSumF64(a)
-					got := k.fn(a)
+					got := kernel.function(a)
 					tolerance := math.Max(1e-9, math.Abs(want)*1e-12)
-					if math.Abs(got-want) > tolerance {
-						t.Fatalf("%s dim=%d: got %v want %v (diff=%g, tol=%g)",
-							k.name, length, got, want, math.Abs(got-want), tolerance)
-					}
+					require.InDeltaf(t, want, got, tolerance, "%s dim=%d: got %v want %v (diff=%g, tol=%g)", kernel.name, length, got, want, math.Abs(got-want), tolerance)
 				})
 			}
 		})

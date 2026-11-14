@@ -25,6 +25,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -39,43 +41,37 @@ func TestNormaliseF32KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		name string
-		fn   func(v []float32)
+		function func(v []float32)
+		name     string
 	}{
-		{"SSE", normaliseF32SSE},
-		{"AVX2", normaliseF32AVX2},
+		{function: normaliseF32SSE, name: "SSE"},
+		{function: normaliseF32AVX2, name: "AVX2"},
 	}
 
-	for _, k := range kernels {
-		t.Run(k.name, func(t *testing.T) {
+	for _, kernel := range kernels {
+		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
 			for _, length := range normaliseF32KernelBoundaryDimsAMD64 {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
 					t.Parallel()
 					rng := rand.New(rand.NewPCG(uint64(length)*0x9E3779B97F4A7C15+5, 0xCAFEF00DBEEFFACE))
 					original := make([]float32, length)
-					for i := range original {
-						original[i] = rng.Float32()*2 - 1
+					for index := range original {
+						original[index] = rng.Float32()*2 - 1
 					}
 					want := make([]float32, length)
 					copy(want, original)
 					scalarNormaliseF32(want)
 					got := make([]float32, length)
 					copy(got, original)
-					k.fn(got)
-					for i := range got {
-						if want[i] == 0 {
-							if math.Abs(float64(got[i])) > 1e-6 {
-								t.Fatalf("%s dim=%d index=%d: got %v want ~0",
-									k.name, length, i, got[i])
-							}
+					kernel.function(got)
+					for index := range got {
+						if want[index] == 0 {
+							require.InDeltaf(t, 0, got[index], 1e-6, "%s dim=%d index=%d: got %v want ~0", kernel.name, length, index, got[index])
 							continue
 						}
-						relErr := math.Abs(float64(got[i]-want[i])) / math.Abs(float64(want[i]))
-						if relErr > 1e-4 {
-							t.Fatalf("%s dim=%d index=%d: got %v want %v relErr=%v",
-								k.name, length, i, got[i], want[i], relErr)
-						}
+						relErr := math.Abs(float64(got[index]-want[index])) / math.Abs(float64(want[index]))
+						require.LessOrEqualf(t, relErr, 1e-4, "%s dim=%d index=%d: got %v want %v relErr=%v", kernel.name, length, index, got[index], want[index], relErr)
 					}
 				})
 			}

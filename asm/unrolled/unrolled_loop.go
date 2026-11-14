@@ -111,37 +111,6 @@ type UnrolledReductionSpec struct {
 	BlanksBetweenSlots bool
 }
 
-// EmitUnrolledReduction orchestrates the canonical layout of a multi- accumulator SIMD
-// reduction kernel. The orchestrator owns only labels, blank lines, and the per-slot
-// iteration; every mnemonic-bearing instruction is emitted by spec closures, keeping the
-// layout arch-agnostic.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly.
-// Takes spec (UnrolledReductionSpec) which describes the kernel.
-func EmitUnrolledReduction(e *asmgen.Emitter, spec UnrolledReductionSpec) {
-	unrollWidth := len(spec.Accumulators) * spec.LanesPerAcc
-	byteStride := unrollWidth * spec.BytesPerElement
-	laneBytes := spec.LanesPerAcc * spec.BytesPerElement
-	narrowerTailFullLabel := spec.LabelPrefix + spec.NarrowerTailLabel
-
-	spec.EmitPrologue(e, unrollWidth, narrowerTailFullLabel)
-	e.Blank()
-	e.Label(spec.LabelPrefix + "_loop" + strconv.Itoa(unrollWidth))
-	for i, acc := range spec.Accumulators {
-		spec.EmitOneAccumBody(e, acc, i*laneBytes, i)
-		if spec.BlanksBetweenSlots {
-			e.Blank()
-		}
-	}
-	spec.EmitLoopFooter(e, byteStride)
-	e.Blank()
-	spec.EmitFold(e, spec.Accumulators)
-	e.Blank()
-	spec.EmitNarrowerLoop(e)
-	spec.EmitScalarTail(e)
-	spec.EmitReduceAndReturn(e)
-}
-
 // UnrolledPointwiseSpec describes a pointwise SIMD kernel such as element- wise addition
 // or scaling. Pointwise kernels have no accumulator chain to break and therefore no fold
 // or horizontal-reduce phase; the unroll exists purely to amortise loop overhead and feed
@@ -202,6 +171,34 @@ type UnrolledPointwiseSpec struct {
 	// BlanksBetweenSlots inserts a blank line between consecutive body slots in the main
 	// loop.
 	BlanksBetweenSlots bool
+}
+
+// EmitUnrolledReduction emits the shared loop layout for a SIMD reduction kernel.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly.
+// Takes spec (UnrolledReductionSpec) which describes the kernel.
+func EmitUnrolledReduction(e *asmgen.Emitter, spec UnrolledReductionSpec) {
+	unrollWidth := len(spec.Accumulators) * spec.LanesPerAcc
+	byteStride := unrollWidth * spec.BytesPerElement
+	laneBytes := spec.LanesPerAcc * spec.BytesPerElement
+	narrowerTailFullLabel := spec.LabelPrefix + spec.NarrowerTailLabel
+
+	spec.EmitPrologue(e, unrollWidth, narrowerTailFullLabel)
+	e.Blank()
+	e.Label(spec.LabelPrefix + "_loop" + strconv.Itoa(unrollWidth))
+	for i, accumulator := range spec.Accumulators {
+		spec.EmitOneAccumBody(e, accumulator, i*laneBytes, i)
+		if spec.BlanksBetweenSlots {
+			e.Blank()
+		}
+	}
+	spec.EmitLoopFooter(e, byteStride)
+	e.Blank()
+	spec.EmitFold(e, spec.Accumulators)
+	e.Blank()
+	spec.EmitNarrowerLoop(e)
+	spec.EmitScalarTail(e)
+	spec.EmitReduceAndReturn(e)
 }
 
 // EmitUnrolledPointwise orchestrates a pointwise (load-op-store) SIMD kernel. Mirrors

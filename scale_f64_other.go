@@ -20,8 +20,7 @@
 
 package vectormaths
 
-// ScaleF64 multiplies every element of a by k in place on architectures piko does not
-// ship hand-written SIMD for.
+// ScaleF64 multiplies every element of a by k in place.
 //
 // Takes a ([]float64) which is mutated in place.
 // Takes k (float64) which is the scalar coefficient.

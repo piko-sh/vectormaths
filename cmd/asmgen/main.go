@@ -17,20 +17,24 @@
 // strip others of their rights and dignity.
 
 // Command asmgen generates the Plan 9 assembly (.s) files for the vectormaths SIMD
-// kernels. It drives the piko.sh/asmgen framework with the vectormaths architecture
-// adapters and file groups.
+// kernels.
 //
-// Usage:
-//
-//	go run ./cmd/asmgen            # write the .s files to the repository root
-//	go run ./cmd/asmgen -validate  # verify the committed .s files are up to date
+// It writes the .s files to the repository root, found by walking up from the working
+// directory to the go.mod that declares piko.sh/vectormaths. The -validate flag compares
+// the generated output with the committed files instead of writing.
 package main
 
 import (
+	"bufio"
+	"bytes"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"piko.sh/asmgen"
@@ -38,11 +42,24 @@ import (
 	vmasm "piko.sh/vectormaths/asm"
 	vmamd64 "piko.sh/vectormaths/asm/asmgen_arch_amd64"
 	vmarm64 "piko.sh/vectormaths/asm/asmgen_arch_arm64"
+	vmwasm "piko.sh/vectormaths/asm/asmgen_arch_wasm"
 )
 
 const (
-	// moduleMarker is the go.mod module line identifying this repository's root.
-	moduleMarker = "module piko.sh/vectormaths"
+	// modulePathName is the module path whose go.mod marks this repository's root.
+	modulePathName = "piko.sh/vectormaths"
+
+	// goModFile is the name of the module definition file.
+	goModFile = "go.mod"
+
+	// exitSuccess is the process exit code when generation or validation succeeds.
+	exitSuccess = 0
+
+	// exitFailure is the process exit code when generation or validation fails.
+	exitFailure = 1
+
+	// exitUsage is the process exit code for invalid command-line arguments.
+	exitUsage = 2
 
 	// generatedFileHeader is the copyright, licence, and banner block appended below the
 	// generated-code marker at the top of every generated .s file.
@@ -65,24 +82,77 @@ const (
 // strip others of their rights and dignity.`
 )
 
-// main parses flags and runs either assembly generation or validation.
+var (
+	// errModuleRootNotFound is returned when no ancestor directory holds this module's
+	// go.mod.
+	errModuleRootNotFound = errors.New("cmd/asmgen: module root not found")
+
+	// errMismatches is returned when validation finds generated files that differ from the
+	// committed ones.
+	errMismatches = errors.New("cmd/asmgen: generated files differ from committed files")
+)
+
+// main runs the generator with the process arguments and exits with its status.
 func main() {
-	validate := flag.Bool("validate", false, "compare generated output against existing files instead of writing")
-	flag.Parse()
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
 
-	if err := chdirToRepoRoot(); err != nil {
-		fmt.Fprintf(os.Stderr, "%v\n", err)
-		os.Exit(1)
+// run parses arguments, locates the repository root and generates or validates the
+// assembly files.
+//
+// Takes arguments ([]string) which are the command-line arguments after the program name.
+// Takes stdout (io.Writer) which receives progress messages.
+// Takes stderr (io.Writer) which receives errors and mismatch reports.
+//
+// Returns int which is the process exit code.
+func run(arguments []string, stdout io.Writer, stderr io.Writer) int {
+	flags := flag.NewFlagSet("asmgen", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	validate := flags.Bool("validate", false, "compare generated output against existing files instead of writing")
+	if err := flags.Parse(arguments); err != nil {
+		return exitUsage
 	}
 
-	run := runGeneration
-	if *validate {
-		run = runValidation
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cmd/asmgen: reading working directory: %v\n", err)
+		return exitFailure
 	}
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "%v\n", err)
-		os.Exit(1)
+	root, err := findModuleRoot(workingDirectory)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "%v\n", err)
+		return exitFailure
 	}
+	if err := runInRoot(root, *validate, stdout, stderr); err != nil {
+		_, _ = fmt.Fprintf(stderr, "%v\n", err)
+		return exitFailure
+	}
+	return exitSuccess
+}
+
+// runInRoot opens the repository root and generates or validates the assembly files in
+// it, closing the root afterwards.
+//
+// Takes root (string) which is the repository root directory.
+// Takes validate (bool) which selects validation instead of generation.
+// Takes stdout (io.Writer) which receives progress messages.
+// Takes stderr (io.Writer) which receives mismatch reports.
+//
+// Returns error when the root cannot be opened or closed, or the operation fails.
+func runInRoot(root string, validate bool, stdout io.Writer, stderr io.Writer) (err error) {
+	fileSystem, err := asmgen.NewDiskFileSystem(root)
+	if err != nil {
+		return fmt.Errorf("cmd/asmgen: %w", err)
+	}
+	defer func() {
+		if closeErr := fileSystem.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("cmd/asmgen: %w", closeErr))
+		}
+	}()
+	if validate {
+		return runValidation(fileSystem, stdout, stderr)
+	}
+	return runGeneration(fileSystem, stdout)
 }
 
 // headerOptions returns the asmgen options that reproduce this project's generated-file
@@ -99,82 +169,135 @@ func headerOptions() []asmgen.Option {
 
 // architectures returns the vectormaths architecture adapters that emit the SIMD kernels.
 //
-// Returns []vmasm.VectormathsArchitecturePort for amd64 and arm64.
+// Returns []vmasm.VectormathsArchitecturePort for amd64, arm64 and wasm.
 func architectures() []vmasm.VectormathsArchitecturePort {
 	return []vmasm.VectormathsArchitecturePort{
 		vmamd64.New(),
 		vmarm64.New(),
+		vmwasm.New(),
 	}
 }
 
-// runGeneration writes the vectormaths Plan 9 assembly files to disk.
+// runGeneration writes the vectormaths Plan 9 assembly files.
+//
+// Takes writer (asmgen.FileSystemWriterPort) which writes the generated files.
+// Takes stdout (io.Writer) which receives the completion message.
 //
 // Returns error when file generation or writing fails.
-func runGeneration() error {
-	writer := asmgen.NewDiskWriter()
+func runGeneration(writer asmgen.FileSystemWriterPort, stdout io.Writer) error {
 	if err := asmgen.GenerateFiles(writer, architectures(), vmasm.FileGroups(), nil, nil, headerOptions()...); err != nil {
 		return fmt.Errorf("generating vectormaths files: %w", err)
 	}
-	fmt.Println("generated all vectormaths assembly files")
+	_, _ = fmt.Fprintln(stdout, "generated all vectormaths assembly files")
 	return nil
 }
 
 // runValidation regenerates the assembly files in memory and compares them against the
-// committed files on disk, reporting any mismatches.
+// committed files, reporting any mismatches.
+//
+// Takes reader (asmgen.FileSystemReaderPort) which reads the committed files.
+// Takes stdout (io.Writer) which receives the success message.
+// Takes stderr (io.Writer) which receives each mismatch.
 //
 // Returns error when validation fails or mismatches are found.
-func runValidation() error {
-	mismatches, err := asmgen.GenerateAndValidate(architectures(), vmasm.FileGroups(), nil, nil, headerOptions()...)
+func runValidation(reader asmgen.FileSystemReaderPort, stdout io.Writer, stderr io.Writer) error {
+	mismatches, err := asmgen.GenerateAndValidate(reader, architectures(), vmasm.FileGroups(), nil, nil, headerOptions()...)
 	if err != nil {
 		return fmt.Errorf("validating vectormaths files: %w", err)
 	}
 	if len(mismatches) == 0 {
-		fmt.Println("all generated files match existing files")
+		_, _ = fmt.Fprintln(stdout, "all generated files match existing files")
 		return nil
 	}
-	for _, m := range mismatches {
-		fmt.Fprintf(os.Stderr, "mismatch in %s at line %d:\n  expected: %q\n  actual:   %q\n",
-			m.File, m.Line, m.Expected, m.Actual)
+	for _, mismatch := range mismatches {
+		_, _ = fmt.Fprintf(stderr, "mismatch in %s at line %d:\n  on disk:   %q\n  generated: %q\n",
+			mismatch.File, mismatch.Line, mismatch.OnDisk, mismatch.Generated)
 	}
-	return fmt.Errorf("%d file(s) have mismatches", len(mismatches))
+	return fmt.Errorf("%w: %d file(s)", errMismatches, len(mismatches))
 }
 
-// chdirToRepoRoot walks up from the current directory to the repository root (the
-// directory whose go.mod declares this module) and chdirs there, so the generators'
-// repo-root-relative output paths resolve correctly regardless of the invocation cwd.
+// findModuleRoot walks up from start to the directory whose go.mod declares this module.
 //
-// Returns error when no module go.mod is found before the filesystem root.
-func chdirToRepoRoot() error {
-	cwd, err := os.Getwd()
+// Takes start (string) which is the directory to begin from.
+//
+// Returns string which is the repository root.
+// Returns error which wraps errModuleRootNotFound when no ancestor holds the module's
+// go.mod, or the error from a go.mod that exists but cannot be read.
+func findModuleRoot(start string) (string, error) {
+	directory, err := filepath.Abs(start)
 	if err != nil {
-		return fmt.Errorf("getwd: %w", err)
+		return "", fmt.Errorf("cmd/asmgen: resolving %q: %w", start, err)
 	}
-	dir := cwd
 	for {
-		if isModuleRoot(dir) {
-			if dir == cwd {
-				return nil
-			}
-			return os.Chdir(dir)
+		found, err := declaresModule(directory)
+		if err != nil {
+			return "", err
 		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return fmt.Errorf("cmd/asmgen: %s go.mod not found above %q", moduleMarker, cwd)
+		if found {
+			return directory, nil
 		}
-		dir = parent
+		parent := filepath.Dir(directory)
+		if parent == directory {
+			return "", fmt.Errorf("%w: no %s declaring %s above %q", errModuleRootNotFound, goModFile, modulePathName, start)
+		}
+		directory = parent
 	}
 }
 
-// isModuleRoot reports whether dir contains this module's go.mod.
+// declaresModule reports whether directory holds a go.mod declaring this module.
 //
-// Takes dir (string) which is the candidate directory.
+// Takes directory (string) which is the candidate directory.
 //
-// Returns bool which is true when dir/go.mod declares this module.
-func isModuleRoot(dir string) bool {
-	data, err := os.ReadFile(filepath.Join(dir, "go.mod")) //nolint:gosec // G304: trusted repo-root walk, not user input
+// Returns bool which is true when the directory's go.mod declares this module.
+// Returns error when the directory or its go.mod exists but cannot be read.
+func declaresModule(directory string) (found bool, err error) {
+	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("cmd/asmgen: opening %q: %w", directory, err)
 	}
-	firstLine, _, _ := strings.Cut(string(data), "\n")
-	return strings.TrimSpace(firstLine) == moduleMarker
+	defer func() {
+		if closeErr := root.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("cmd/asmgen: closing %q: %w", directory, closeErr))
+		}
+	}()
+	data, err := root.ReadFile(goModFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("cmd/asmgen: reading %s in %q: %w", goModFile, directory, err)
+	}
+	declared, ok := modulePath(data)
+	return ok && declared == modulePathName, nil
+}
+
+// modulePath returns the module path declared by go.mod content, skipping blank lines and
+// comments before the module directive.
+//
+// Takes data ([]byte) which is the go.mod content.
+//
+// Returns string which is the declared module path.
+// Returns bool which is false when no module directive is found.
+func modulePath(data []byte) (string, bool) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "//") {
+			continue
+		}
+		rest, ok := strings.CutPrefix(line, "module")
+		if !ok || rest == "" || (rest[0] != ' ' && rest[0] != '\t') {
+			return "", false
+		}
+		path, _, _ := strings.Cut(strings.TrimSpace(rest), "//")
+		path = strings.TrimSpace(path)
+		if unquoted, err := strconv.Unquote(path); err == nil {
+			path = unquoted
+		}
+		return path, path != ""
+	}
+	if err := scanner.Err(); err != nil {
+		return "", false
+	}
+	return "", false
 }

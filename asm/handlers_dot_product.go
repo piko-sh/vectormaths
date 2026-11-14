@@ -20,6 +20,8 @@ package asm
 
 import (
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 // dotProductHandlers returns the handler definitions for the dot product SIMD functions
@@ -32,6 +34,7 @@ func dotProductHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort
 		handlerDotF32SSE(),
 		handlerDotF32AVX2(),
 		handlerDotF32NEON(),
+		handlerDotF32WASM(),
 	}
 }
 
@@ -46,7 +49,7 @@ func handlerDotF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitDotProduct(emitter, "SSE")
+			architecture.EmitDotProduct(emitter, simdvariant.SSE)
 		},
 	}
 }
@@ -62,7 +65,7 @@ func handlerDotF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitDotProduct(emitter, "AVX2")
+			architecture.EmitDotProduct(emitter, simdvariant.AVX2)
 		},
 	}
 }
@@ -78,7 +81,7 @@ func handlerDotF32NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitDotProduct(emitter, "NEON")
+			architecture.EmitDotProduct(emitter, simdvariant.NEON)
 		},
 	}
 }

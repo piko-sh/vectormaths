@@ -22,6 +22,8 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -42,17 +44,15 @@ func TestAddF64ProductionBoundaries(t *testing.T) {
 			a := make([]float64, length)
 			b := make([]float64, length)
 			want := make([]float64, length)
-			for i := range a {
-				a[i] = rng.Float64()*2 - 1
-				b[i] = rng.Float64()*2 - 1
-				want[i] = a[i] + b[i]
+			for index := range a {
+				a[index] = rng.Float64()*2 - 1
+				b[index] = rng.Float64()*2 - 1
+				want[index] = a[index] + b[index]
 			}
 			dst := make([]float64, length)
 			AddF64(dst, a, b)
-			for i := range dst {
-				if dst[i] != want[i] {
-					t.Fatalf("dim=%d index=%d: AddF64 got %v want %v", length, i, dst[i], want[i])
-				}
+			for index := range dst {
+				require.Equalf(t, want[index], dst[index], "dim=%d index=%d: AddF64 got %v want %v", length, index, dst[index], want[index])
 			}
 		})
 	}
@@ -64,20 +64,19 @@ func BenchmarkAddF64_Production(b *testing.B) {
 			a := makeF64Bench(dim, 1, 2)
 			c := makeF64Bench(dim, 3, 4)
 			dst := make([]float64, dim)
-			b.ResetTimer()
 			b.SetBytes(int64(dim) * 8 * 3)
-			for range b.N {
+			for b.Loop() {
 				AddF64(dst, a, c)
 			}
 		})
 	}
 }
 
-func makeF64Bench(n int, seed1, seed2 uint64) []float64 {
+func makeF64Bench(dimension int, seed1, seed2 uint64) []float64 {
 	rng := rand.New(rand.NewPCG(seed1, seed2))
-	out := make([]float64, n)
-	for i := range out {
-		out[i] = rng.Float64()*2 - 1
+	out := make([]float64, dimension)
+	for index := range out {
+		out[index] = rng.Float64()*2 - 1
 	}
 	return out
 }

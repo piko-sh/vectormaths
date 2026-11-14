@@ -20,6 +20,8 @@ package asm
 
 import (
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 // normaliseHandlers returns the handler definitions for the SIMD vector normalisation
@@ -32,6 +34,7 @@ func normaliseHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort]
 		handlerNormaliseF32SSE(),
 		handlerNormaliseF32AVX2(),
 		handlerNormaliseF32NEON(),
+		handlerNormaliseF32WASM(),
 	}
 }
 
@@ -47,7 +50,7 @@ func handlerNormaliseF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePo
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-24", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitNormalise(emitter, "SSE")
+			architecture.EmitNormalise(emitter, simdvariant.SSE)
 		},
 	}
 }
@@ -64,7 +67,7 @@ func handlerNormaliseF32AVX2() asmgen.HandlerDefinition[VectormathsArchitectureP
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-24", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitNormalise(emitter, "AVX2")
+			architecture.EmitNormalise(emitter, simdvariant.AVX2)
 		},
 	}
 }
@@ -81,7 +84,7 @@ func handlerNormaliseF32NEON() asmgen.HandlerDefinition[VectormathsArchitectureP
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-24", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitNormalise(emitter, "NEON")
+			architecture.EmitNormalise(emitter, simdvariant.NEON)
 		},
 	}
 }

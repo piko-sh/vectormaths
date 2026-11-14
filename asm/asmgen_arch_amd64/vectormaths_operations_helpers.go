@@ -42,23 +42,21 @@ func addF64SSEPrologue(e *asmgen.Emitter, unrollWidth int, firstTail string) {
 	inst(e, asmamd64.OperationJumpIfLessSigned, firstTail)
 }
 
-// addF64SSESlotBody emits one body slot of the SSE float64 pointwise add main loop. Slot
-// 0 uses X0/X1 and slot 1 uses X2/X3 so the two slots have independent register
-// dependencies and can issue in parallel.
+// addF64SSESlotBody emits one body slot of the SSE float64 pointwise add main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes off (int) which is the slot's byte offset and selects the register pair.
-func addF64SSESlotBody(e *asmgen.Emitter, off int) {
+// Takes offset (int) which is the slot's byte offset and selects the register pair.
+func addF64SSESlotBody(e *asmgen.Emitter, offset int) {
 	var lhs, rhs string
-	if off == 0 {
+	if offset == 0 {
 		lhs, rhs = "X0", "X1"
 	} else {
 		lhs, rhs = "X2", "X3"
 	}
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), %s", off, lhs))
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(BX), %s", off, rhs))
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), %s", offset, lhs))
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(BX), %s", offset, rhs))
 	inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("%s, %s", rhs, lhs))
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%s, %d(DI)", lhs, off))
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%s, %d(DI)", lhs, offset))
 }
 
 // addF64SSELoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -147,11 +145,11 @@ func addF64AVX2Prologue(e *asmgen.Emitter, unrollWidth int, firstTail string) {
 // using VADDPD's memory-operand form.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes off (int) which is the byte offset of this slot within the unrolled iteration.
-func addF64AVX2SlotBody(e *asmgen.Emitter, off int) {
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y0", off))
-	inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%d(BX), Y0, Y0", off))
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("Y0, %d(DI)", off))
+// Takes offset (int) which is the byte offset of this slot within the unrolled iteration.
+func addF64AVX2SlotBody(e *asmgen.Emitter, offset int) {
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y0", offset))
+	inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%d(BX), Y0, Y0", offset))
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("Y0, %d(DI)", offset))
 }
 
 // addF64AVX2LoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -254,8 +252,8 @@ func sumF64SSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int
 	inst(e, asmamd64.OperationMove64Bits, "a_base+0(FP), SI")
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationXorPackedDoubles, fmt.Sprintf("%s, %s", acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationXorPackedDoubles, fmt.Sprintf("%s, %s", accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationXorPackedDoubles, "X3, X3")
 	e.Blank()
@@ -266,11 +264,11 @@ func sumF64SSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int
 // sumF64SSEAccumBody emits one slot of the SSE float64 sum main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the XMM accumulator register this slot adds into.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func sumF64SSEAccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), X1", off))
-	inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("X1, %s", acc))
+// Takes accumulator (string) which is the XMM accumulator register this slot adds into.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func sumF64SSEAccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), X1", offset))
+	inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("X1, %s", accumulator))
 }
 
 // sumF64SSELoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -290,10 +288,10 @@ func sumF64SSELoopFooter(e *asmgen.Emitter, byteStride int) {
 // kernel using ADDPD.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered XMM accumulators; tail accs fold into head.
-func sumF64SSEFold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("%s, %s", acc, accs[0]))
+// Takes accumulators ([]string) which lists the ordered XMM accumulators.
+func sumF64SSEFold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("%s, %s", accumulator, accumulators[0]))
 	}
 }
 
@@ -358,8 +356,8 @@ func sumF64AVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 	inst(e, asmamd64.OperationMove64Bits, "a_base+0(FP), SI")
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationVexXorPackedDoubles, fmt.Sprintf("%s, %s, %s", acc, acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationVexXorPackedDoubles, fmt.Sprintf("%s, %s, %s", accumulator, accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationVexXorPackedDoubles, "X3, X3, X3")
 	e.Blank()
@@ -370,11 +368,11 @@ func sumF64AVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 // sumF64AVX2AccumBody emits one slot of the AVX2 float64 sum main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the YMM accumulator register this slot adds into.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func sumF64AVX2AccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y1", off))
-	inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("Y1, %s, %s", acc, acc))
+// Takes accumulator (string) which is the YMM accumulator register this slot adds into.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func sumF64AVX2AccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y1", offset))
+	inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("Y1, %s, %s", accumulator, accumulator))
 }
 
 // sumF64AVX2LoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -394,10 +392,10 @@ func sumF64AVX2LoopFooter(e *asmgen.Emitter, byteStride int) {
 // kernel using VADDPD.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered YMM accumulators; tail accs fold into head.
-func sumF64AVX2Fold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%s, %s, %s", acc, accs[0], accs[0]))
+// Takes accumulators ([]string) which lists the ordered YMM accumulators.
+func sumF64AVX2Fold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%s, %s, %s", accumulator, accumulators[0], accumulators[0]))
 	}
 }
 
@@ -463,8 +461,8 @@ func dotProductSSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	inst(e, asmamd64.OperationMove64Bits, "b_base+24(FP), DI")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationXorPackedSingles, fmt.Sprintf("%s, %s", acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationXorPackedSingles, fmt.Sprintf("%s, %s", accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationXorPackedSingles, "X3, X3")
 	e.Blank()
@@ -475,13 +473,14 @@ func dotProductSSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth
 // dotProductSSEAccumBody emits one slot of the SSE dot product main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the XMM accumulator register this slot multiplies into.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func dotProductSSEAccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), X1", off))
-	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(DI), X2", off))
+// Takes accumulator (string) which is the XMM accumulator register this slot multiplies
+// into.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func dotProductSSEAccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), X1", offset))
+	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(DI), X2", offset))
 	inst(e, asmamd64.OperationMultiplyPackedSingles, "X2, X1")
-	inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("X1, %s", acc))
+	inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("X1, %s", accumulator))
 }
 
 // dotProductSSELoopFooter emits the pointer-advance, counter decrement, and back branch
@@ -502,10 +501,10 @@ func dotProductSSELoopFooter(e *asmgen.Emitter, byteStride int) {
 // product kernel using ADDPS.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered XMM accumulators; tail accs fold into head.
-func dotProductSSEFold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("%s, %s", acc, accs[0]))
+// Takes accumulators ([]string) which lists the ordered XMM accumulators.
+func dotProductSSEFold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("%s, %s", accumulator, accumulators[0]))
 	}
 }
 
@@ -579,8 +578,8 @@ func dotProductAVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidt
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	inst(e, asmamd64.OperationMove64Bits, "b_base+24(FP), DI")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationVexXorPackedSingles, fmt.Sprintf("%s, %s, %s", acc, acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationVexXorPackedSingles, fmt.Sprintf("%s, %s, %s", accumulator, accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationVexXorPackedSingles, "X3, X3, X3")
 	e.Blank()
@@ -591,13 +590,14 @@ func dotProductAVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidt
 // dotProductAVX2AccumBody emits one slot of the AVX2 dot product main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the YMM accumulator register this slot multiplies into.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func dotProductAVX2AccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), Y1", off))
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedSingles, fmt.Sprintf("%d(DI), Y2", off))
+// Takes accumulator (string) which is the YMM accumulator register this slot multiplies
+// into.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func dotProductAVX2AccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), Y1", offset))
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedSingles, fmt.Sprintf("%d(DI), Y2", offset))
 	inst(e, asmamd64.OperationVexMultiplyPackedSingles, "Y2, Y1, Y1")
-	inst(e, asmamd64.OperationVexAddPackedSingles, fmt.Sprintf("Y1, %s, %s", acc, acc))
+	inst(e, asmamd64.OperationVexAddPackedSingles, fmt.Sprintf("Y1, %s, %s", accumulator, accumulator))
 }
 
 // dotProductAVX2LoopFooter emits the pointer-advance, counter decrement, and back branch
@@ -618,10 +618,10 @@ func dotProductAVX2LoopFooter(e *asmgen.Emitter, byteStride int) {
 // product kernel using VADDPS.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered YMM accumulators; tail accs fold into head.
-func dotProductAVX2Fold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationVexAddPackedSingles, fmt.Sprintf("%s, %s, %s", acc, accs[0], accs[0]))
+// Takes accumulators ([]string) which lists the ordered YMM accumulators.
+func dotProductAVX2Fold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationVexAddPackedSingles, fmt.Sprintf("%s, %s, %s", accumulator, accumulators[0], accumulators[0]))
 	}
 }
 
@@ -696,8 +696,8 @@ func euclidSSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	inst(e, asmamd64.OperationMove64Bits, "b_base+24(FP), DI")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationXorPackedSingles, fmt.Sprintf("%s, %s", acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationXorPackedSingles, fmt.Sprintf("%s, %s", accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationXorPackedSingles, "X3, X3")
 	e.Blank()
@@ -708,14 +708,14 @@ func euclidSSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int
 // euclidSSEAccumBody emits one slot of the SSE squared Euclidean distance main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the XMM accumulator for the squared difference.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func euclidSSEAccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), X1", off))
-	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(DI), X2", off))
+// Takes accumulator (string) which is the XMM accumulator for the squared difference.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func euclidSSEAccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), X1", offset))
+	inst(e, asmamd64.OperationMoveUnalignedPackedSingles, fmt.Sprintf("%d(DI), X2", offset))
 	inst(e, asmamd64.OperationSubtractPackedSingles, "X2, X1")
 	inst(e, asmamd64.OperationMultiplyPackedSingles, "X1, X1")
-	inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("X1, %s", acc))
+	inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("X1, %s", accumulator))
 }
 
 // euclidSSELoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -736,10 +736,10 @@ func euclidSSELoopFooter(e *asmgen.Emitter, byteStride int) {
 // Euclidean distance kernel using ADDPS.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered XMM accumulators; tail accs fold into head.
-func euclidSSEFold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("%s, %s", acc, accs[0]))
+// Takes accumulators ([]string) which lists the ordered XMM accumulators.
+func euclidSSEFold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationAddPackedSingles, fmt.Sprintf("%s, %s", accumulator, accumulators[0]))
 	}
 }
 
@@ -816,8 +816,8 @@ func euclidAVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	inst(e, asmamd64.OperationMove64Bits, "b_base+24(FP), DI")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationVexXorPackedSingles, fmt.Sprintf("%s, %s, %s", acc, acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationVexXorPackedSingles, fmt.Sprintf("%s, %s, %s", accumulator, accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationVexXorPackedSingles, "X3, X3, X3")
 	e.Blank()
@@ -829,12 +829,13 @@ func euclidAVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 // using VFMADD231PS to fuse the square and accumulate after VSUBPS.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the YMM accumulator for the fused squared difference.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func euclidAVX2AccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), Y1", off))
-	inst(e, asmamd64.OperationVexSubtractPackedSingles, fmt.Sprintf("%d(DI), Y1, Y1", off))
-	inst(e, asmamd64.OperationVexFusedMultiplyAdd231PackedSingles, fmt.Sprintf("Y1, Y1, %s", acc))
+// Takes accumulator (string) which is the YMM accumulator for the fused squared
+// difference.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func euclidAVX2AccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedSingles, fmt.Sprintf("%d(SI), Y1", offset))
+	inst(e, asmamd64.OperationVexSubtractPackedSingles, fmt.Sprintf("%d(DI), Y1, Y1", offset))
+	inst(e, asmamd64.OperationVexFusedMultiplyAdd231PackedSingles, fmt.Sprintf("Y1, Y1, %s", accumulator))
 }
 
 // euclidAVX2LoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -855,10 +856,10 @@ func euclidAVX2LoopFooter(e *asmgen.Emitter, byteStride int) {
 // Euclidean distance kernel using VADDPS.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered YMM accumulators; tail accs fold into head.
-func euclidAVX2Fold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationVexAddPackedSingles, fmt.Sprintf("%s, %s, %s", acc, accs[0], accs[0]))
+// Takes accumulators ([]string) which lists the ordered YMM accumulators.
+func euclidAVX2Fold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationVexAddPackedSingles, fmt.Sprintf("%s, %s, %s", accumulator, accumulators[0], accumulators[0]))
 	}
 }
 
@@ -917,8 +918,7 @@ func euclidAVX2ReduceAndReturn(e *asmgen.Emitter, v *amd64VectormathsOps) {
 	e.Instruction(asmamd64.OperationReturn)
 }
 
-// dotF64SSEPrologue emits the prologue for the SSE float64 dot product kernel: argument
-// loads, accumulator zeroing, and the unroll-width guard.
+// dotF64SSEPrologue emits the prologue for the SSE float64 dot product kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 // Takes accumulators ([]string) which names the XMM registers zeroed as packed
@@ -931,8 +931,8 @@ func dotF64SSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	inst(e, asmamd64.OperationMove64Bits, "b_base+24(FP), DI")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationXorPackedDoubles, fmt.Sprintf("%s, %s", acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationXorPackedDoubles, fmt.Sprintf("%s, %s", accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationXorPackedDoubles, "X3, X3")
 	e.Blank()
@@ -943,13 +943,13 @@ func dotF64SSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int
 // dotF64SSEAccumBody emits one slot of the SSE float64 dot product main loop.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the XMM accumulator register this slot adds into.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func dotF64SSEAccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), X1", off))
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(DI), X2", off))
+// Takes accumulator (string) which is the XMM accumulator register this slot adds into.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func dotF64SSEAccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), X1", offset))
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(DI), X2", offset))
 	inst(e, asmamd64.OperationMultiplyPackedDoubles, "X2, X1")
-	inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("X1, %s", acc))
+	inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("X1, %s", accumulator))
 }
 
 // dotF64SSELoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -970,10 +970,10 @@ func dotF64SSELoopFooter(e *asmgen.Emitter, byteStride int) {
 // product kernel using ADDPD.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered XMM accumulators; tail accs fold into head.
-func dotF64SSEFold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("%s, %s", acc, accs[0]))
+// Takes accumulators ([]string) which lists the ordered XMM accumulators.
+func dotF64SSEFold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("%s, %s", accumulator, accumulators[0]))
 	}
 }
 
@@ -1032,8 +1032,7 @@ func dotF64SSEReduceAndReturn(e *asmgen.Emitter, v *amd64VectormathsOps) {
 	e.Instruction(asmamd64.OperationReturn)
 }
 
-// dotF64AVX2Prologue emits the prologue for the AVX2 float64 dot product kernel: argument
-// loads, YMM accumulator zeroing, and the unroll-width guard.
+// dotF64AVX2Prologue emits the prologue for the AVX2 float64 dot product kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 // Takes accumulators ([]string) which names the YMM registers zeroed as packed
@@ -1046,8 +1045,8 @@ func dotF64AVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
 	inst(e, asmamd64.OperationMove64Bits, "b_base+24(FP), DI")
 	e.Blank()
-	for _, acc := range accumulators {
-		inst(e, asmamd64.OperationVexXorPackedDoubles, fmt.Sprintf("%s, %s, %s", acc, acc, acc))
+	for _, accumulator := range accumulators {
+		inst(e, asmamd64.OperationVexXorPackedDoubles, fmt.Sprintf("%s, %s, %s", accumulator, accumulator, accumulator))
 	}
 	inst(e, asmamd64.OperationVexXorPackedDoubles, "X3, X3, X3")
 	e.Blank()
@@ -1059,12 +1058,12 @@ func dotF64AVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth in
 // VFMADD231PD to fuse the multiply and accumulate.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes acc (string) which is the YMM accumulator register this slot adds into.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func dotF64AVX2AccumBody(e *asmgen.Emitter, acc string, off int) {
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y1", off))
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(DI), Y2", off))
-	inst(e, asmamd64.OperationVexFusedMultiplyAdd231PackedDoubles, fmt.Sprintf("Y1, Y2, %s", acc))
+// Takes accumulator (string) which is the YMM accumulator register this slot adds into.
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func dotF64AVX2AccumBody(e *asmgen.Emitter, accumulator string, offset int) {
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y1", offset))
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(DI), Y2", offset))
+	inst(e, asmamd64.OperationVexFusedMultiplyAdd231PackedDoubles, fmt.Sprintf("Y1, Y2, %s", accumulator))
 }
 
 // dotF64AVX2LoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -1085,10 +1084,10 @@ func dotF64AVX2LoopFooter(e *asmgen.Emitter, byteStride int) {
 // product kernel using VADDPD.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accs ([]string) which is the ordered YMM accumulators; tail accs fold into head.
-func dotF64AVX2Fold(e *asmgen.Emitter, accs []string) {
-	for _, acc := range accs[1:] {
-		inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%s, %s, %s", acc, accs[0], accs[0]))
+// Takes accumulators ([]string) which lists the ordered YMM accumulators.
+func dotF64AVX2Fold(e *asmgen.Emitter, accumulators []string) {
+	for _, accumulator := range accumulators[1:] {
+		inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%s, %s, %s", accumulator, accumulators[0], accumulators[0]))
 	}
 }
 
@@ -1166,19 +1165,17 @@ func scaleF64SSEPrologue(e *asmgen.Emitter, unrollWidth int, firstTail string) {
 }
 
 // scaleF64SSESlotBody emits one body slot of the SSE in-place float64 scale main loop.
-// Slot 0 uses X0 and slot 1 uses X2 so the two slots have independent load-multiply-store
-// dependencies.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes off (int) which is the slot's byte offset and selects the working register.
-func scaleF64SSESlotBody(e *asmgen.Emitter, off int) {
-	reg := "X0"
-	if off != 0 {
-		reg = "X2"
+// Takes offset (int) which is the slot's byte offset and selects the working register.
+func scaleF64SSESlotBody(e *asmgen.Emitter, offset int) {
+	register := "X0"
+	if offset != 0 {
+		register = "X2"
 	}
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), %s", off, reg))
-	inst(e, asmamd64.OperationMultiplyPackedDoubles, fmt.Sprintf("X7, %s", reg))
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%s, %d(SI)", reg, off))
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), %s", offset, register))
+	inst(e, asmamd64.OperationMultiplyPackedDoubles, fmt.Sprintf("X7, %s", register))
+	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%s, %d(SI)", register, offset))
 }
 
 // scaleF64SSELoopFooter emits the pointer-advance, counter decrement, and back branch for
@@ -1255,17 +1252,15 @@ func scaleF64AVX2Prologue(e *asmgen.Emitter, unrollWidth int, firstTail string) 
 }
 
 // scaleF64AVX2SlotBody emits one body slot of the AVX2 in-place float64 scale main loop.
-// Each slot uses an independent YMM working register so the four slots can issue
-// load-multiply-store streams in parallel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes off (int) which is the slot's byte offset in the unrolled iteration.
-func scaleF64AVX2SlotBody(e *asmgen.Emitter, off int) {
+// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
+func scaleF64AVX2SlotBody(e *asmgen.Emitter, offset int) {
 	registers := []string{"Y0", "Y1", "Y2", "Y3"}
-	reg := registers[off/32]
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), %s", off, reg))
-	inst(e, asmamd64.OperationVexMultiplyPackedDoubles, fmt.Sprintf("Y7, %s, %s", reg, reg))
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%s, %d(SI)", reg, off))
+	register := registers[offset/32]
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), %s", offset, register))
+	inst(e, asmamd64.OperationVexMultiplyPackedDoubles, fmt.Sprintf("Y7, %s, %s", register, register))
+	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%s, %d(SI)", register, offset))
 }
 
 // scaleF64AVX2LoopFooter emits the pointer-advance, counter decrement, and back branch

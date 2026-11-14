@@ -1,16 +1,12 @@
 # vectormaths
 
 A small library for **float32 vector similarity and normalisation**, SIMD-accelerated on
-amd64 and arm64.
+amd64, arm64 and js/wasm.
 
-Vector search, recommendation, and embedding workloads spend most of their time in a handful
-of tight numeric loops, such as: dot products, squared distances and L2 norms. `vectormaths` 
-provides exactly those primitives and nothing else. Each one has a hand-written Plan 9 assembly 
-kernel for amd64 (AVX2) and arm64, and a pure Go fallback everywhere else, so the same call is 
-fast where SIMD is available and correct where it is not. The package is pure maths with no 
-domain types, you bring your own vectors as plain `[]float32` slices.
+The library provides dot products, squared distances and L2 norms for plain `[]float32`
+slices.
 
-Module `piko.sh/vectormaths`. Go 1.26. Apache-2.0.
+Module `piko.sh/vectormaths`. Go 1.27. Apache-2.0.
 
 ## Install
 
@@ -40,6 +36,11 @@ func main() {
 	fmt.Println(vectormaths.CosineSimilarity(a, b))
 	fmt.Println(vectormaths.DotProductSimilarity(a, b))
 
+	// Use a checked form to detect invalid input.
+	if similarity, err := vectormaths.CosineSimilarityChecked(a, b); err == nil {
+		fmt.Println(similarity)
+	}
+
 	// Normalise in place, then compare with a single dot product.
 	vectormaths.NormaliseF32(a) // a now has unit length
 	vectormaths.NormaliseF32(b)
@@ -50,7 +51,10 @@ func main() {
 ## What it provides
 
 Similarity between two `[]float32` vectors. Mismatched-length or empty inputs return `0`
-rather than panicking.
+rather than panicking, and `ComputeSimilarity` treats an unknown metric as `Cosine`. Each
+function has a `...Checked` form that returns an error wrapping `ErrLengthMismatch`,
+`ErrEmptyVector`, `ErrZeroMagnitude` or `ErrUnknownMetric` instead, and `Metric.Valid`
+reports whether a metric is supported.
 
 - `ComputeSimilarity(a, b, metric)` - dispatch by `Metric`: `Cosine`, `Euclidean`, or
   `DotProduct`.
@@ -63,9 +67,13 @@ rather than panicking.
 Normalisation and magnitude.
 
 - `NormaliseF32(v)` - scale `v` in place to unit length. A zero vector is left unchanged.
-- `NormF32(v)` - the L2 (Euclidean) magnitude of `v`.
+- `NormF32(v)` - the L2 (Euclidean) magnitude of `v`. `NormF32Checked` reports an empty
+  vector as `ErrEmptyVector`.
 
-Low-level float64 vector primitives, each SIMD-accelerated on the same terms.
+Low-level float64 vector primitives, each SIMD-accelerated on the same terms. `AddF64`
+and `DotF64` require slices of equal length and panic with an error wrapping
+`ErrLengthMismatch` otherwise, on every architecture and build. `AddF64Checked` and
+`DotF64Checked` return that error instead of panicking.
 
 - `AddF64(dst, a, b)` - element-wise sum.
 - `DotF64(a, b)` - dot product.
@@ -79,9 +87,11 @@ The build-tag layout selects a kernel at compile time:
 - **amd64** - AVX2 assembly (8-wide), with a runtime CPU check that falls back to SSE
   assembly (4-wide) on machines without AVX2.
 - **arm64** - NEON assembly (4-wide), part of the base arm64 ISA.
+- **js/wasm** - WebAssembly SIMD128 assembly. Build with the `nosimd` tag for hosts
+  without SIMD128.
 - **everything else** - a pure Go implementation.
-- **`safe` build tag and `js/wasm`** - a pure Go implementation, for environments where
-  assembly is unwanted or unavailable.
+- **`safe` build tag, and js/wasm with `nosimd`** - a pure Go implementation, for
+  environments where assembly or SIMD128 is unwanted or unavailable.
 
 Every path is exercised against the same cross-verification tests, so the fallbacks stay
 numerically consistent with the assembly.
@@ -89,7 +99,7 @@ numerically consistent with the assembly.
 ## Generated assembly
 
 The `.s` files in this repository are generated, not written by hand. The handler
-descriptions live in `./asm`, the amd64 and arm64 adapters emit them, and `./cmd/asmgen`
+descriptions live in `./asm`, the amd64, arm64 and wasm adapters emit them, and `./cmd/asmgen`
 drives generation.
 
 ```sh

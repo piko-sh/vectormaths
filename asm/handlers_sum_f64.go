@@ -20,6 +20,8 @@ package asm
 
 import (
 	"piko.sh/asmgen"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 // sumF64Handlers returns the handler definitions for the float64 slice sum SIMD functions
@@ -32,6 +34,7 @@ func sumF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		handlerSumF64SSE(),
 		handlerSumF64AVX2(),
 		handlerSumF64NEON(),
+		handlerSumF64WASM(),
 	}
 }
 
@@ -46,7 +49,7 @@ func handlerSumF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitSum(emitter, "SSE")
+			architecture.EmitSum(emitter, simdvariant.SSE)
 		},
 	}
 }
@@ -62,7 +65,7 @@ func handlerSumF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitSum(emitter, "AVX2")
+			architecture.EmitSum(emitter, simdvariant.AVX2)
 		},
 	}
 }
@@ -78,7 +81,7 @@ func handlerSumF64NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitSum(emitter, "NEON")
+			architecture.EmitSum(emitter, simdvariant.NEON)
 		},
 	}
 }

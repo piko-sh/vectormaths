@@ -30,5 +30,5 @@ package vectormaths
 //
 // Returns float32 which is the sum of element-wise products.
 //
-// go:noescape
+//go:noescape
 func dotF32(a, b []float32) float32

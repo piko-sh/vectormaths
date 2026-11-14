@@ -16,17 +16,20 @@
 // oppression. We built this to empower people, not to enable those who would
 // strip others of their rights and dignity.
 
-//go:build safe || (js && wasm)
+//go:build safe || (js && wasm && nosimd)
 
 package vectormaths
 
-// DotF64 computes the scalar dot product. Pure Go fallback selected by the safe build tag
-// or the js+wasm build (the wasm runtime cannot execute the hand-written SIMD ASM).
+// DotF64 computes the dot product of two float64 slices.
 //
-// Takes a, b ([]float64) which are the equal-length operand vectors.
+// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
 //
-// Returns the scalar dot product sum(a[i]*b[i]).
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
+//
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 func DotF64(a, b []float64) float64 {
+	requireEqualLengths("DotF64", len(a), len(b))
 	sum := 0.0
 	for i := range a {
 		sum += a[i] * b[i]

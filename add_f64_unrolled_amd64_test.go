@@ -24,21 +24,23 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestAddF64KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		name string
-		fn   func(dst, a, b []float64)
+		function func(dst, a, b []float64)
+		name     string
 	}{
-		{"SSE", addF64SSE},
-		{"AVX2", addF64AVX2},
+		{function: addF64SSE, name: "SSE"},
+		{function: addF64AVX2, name: "AVX2"},
 	}
 
-	for _, k := range kernels {
-		t.Run(k.name, func(t *testing.T) {
+	for _, kernel := range kernels {
+		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
 			for _, length := range addF64UnrolledBoundaryDims {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
@@ -47,17 +49,15 @@ func TestAddF64KernelBoundariesAMD64(t *testing.T) {
 					a := make([]float64, length)
 					b := make([]float64, length)
 					want := make([]float64, length)
-					for i := range a {
-						a[i] = rng.Float64()*2 - 1
-						b[i] = rng.Float64()*2 - 1
-						want[i] = a[i] + b[i]
+					for index := range a {
+						a[index] = rng.Float64()*2 - 1
+						b[index] = rng.Float64()*2 - 1
+						want[index] = a[index] + b[index]
 					}
 					dst := make([]float64, length)
-					k.fn(dst, a, b)
-					for i := range dst {
-						if dst[i] != want[i] {
-							t.Fatalf("%s dim=%d index=%d: got %v want %v", k.name, length, i, dst[i], want[i])
-						}
+					kernel.function(dst, a, b)
+					for index := range dst {
+						require.Equalf(t, want[index], dst[index], "%s dim=%d index=%d: got %v want %v", kernel.name, length, index, dst[index], want[index])
 					}
 				})
 			}

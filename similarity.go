@@ -45,7 +45,8 @@ const (
 // Takes b ([]float32) which is the second vector.
 // Takes metric (Metric) which selects the similarity method.
 //
-// Returns float32 which is the similarity score using the chosen metric.
+// Returns float32 which is the chosen similarity score, using cosine for an unknown
+// metric.
 func ComputeSimilarity(a, b []float32, metric Metric) float32 {
 	switch metric {
 	case Euclidean:
@@ -62,9 +63,8 @@ func ComputeSimilarity(a, b []float32, metric Metric) float32 {
 // Takes a ([]float32) which is the first vector to compare.
 // Takes b ([]float32) which is the second vector to compare.
 //
-// Returns float32 which is a value in [-1, 1] where 1 indicates identical direction, 0
-// indicates orthogonal vectors, and -1 indicates opposite direction.
-// Returns 0 when vectors have different lengths or are empty.
+// Returns float32 which is in [-1, 1], or zero when lengths differ, vectors are empty
+// or either vector has zero magnitude.
 func CosineSimilarity(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0
@@ -86,8 +86,7 @@ func CosineSimilarity(a, b []float32) float32 {
 // Takes a ([]float32) which is the first vector to compare.
 // Takes b ([]float32) which is the second vector to compare.
 //
-// Returns float32 which is a value in [0, 1] where 1 indicates identical vectors.
-// Returns 0 when vectors have different lengths or are empty.
+// Returns float32 which is in [0, 1], or zero when lengths differ or vectors are empty.
 func EuclideanSimilarity(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0
@@ -98,9 +97,7 @@ func EuclideanSimilarity(a, b []float32) float32 {
 	return float32(1.0 / (1.0 + distance))
 }
 
-// EuclidSqF32 computes the squared Euclidean distance between two float32 vectors. Using
-// squared distance preserves ordering while avoiding the sqrt call, making it suitable
-// for nearest-neighbour comparisons.
+// EuclidSqF32 computes the squared Euclidean distance between two float32 vectors.
 //
 // Takes a ([]float32) which is the first vector.
 // Takes b ([]float32) which is the second vector.
@@ -120,7 +117,7 @@ func EuclidSqF32(a, b []float32) float32 {
 // Takes b ([]float32) which is the second vector.
 //
 // Returns float32 which is the dot product result, or zero if the vectors have different
-// lengths or are empty.
+// lengths or are empty. DotProductSimilarityChecked reports those cases as errors.
 func DotProductSimilarity(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0

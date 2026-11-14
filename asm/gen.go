@@ -29,9 +29,20 @@ const (
 
 	// vectormathsOutputDir is the output directory for generated vectormaths assembly files.
 	vectormathsOutputDir = "."
+
+	// wasmBuildConstraint selects the wasm kernels for the default js/wasm build. The safe
+	// build and the nosimd tag use the Go fallbacks instead.
+	wasmBuildConstraint = "!safe && js && !nosimd"
 )
 
 var (
+	// wasmConstraints supplies build constraints for the wasm kernels.
+	wasmConstraints = map[asmgen.Architecture]string{
+		asmgen.ArchitectureAMD64: vectormathsBuildConstraint,
+		asmgen.ArchitectureARM64: vectormathsBuildConstraint,
+		asmgen.ArchitectureWASM:  wasmBuildConstraint,
+	}
+
 	// vectormathsIncludes lists the assembly include files required by generated SIMD
 	// functions.
 	vectormathsIncludes = []string{"textflag.h"}
@@ -44,53 +55,60 @@ var (
 func FileGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
 	return []asmgen.FileGroup[VectormathsArchitecturePort]{
 		{
-			BaseName:        "asm_dot_f32",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        dotProductHandlers(),
+			BaseName:            "asm_dot_f32",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            dotProductHandlers(),
 		},
 		{
-			BaseName:        "asm_euclid_sq_f32",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        euclideanDistanceHandlers(),
+			BaseName:            "asm_euclid_sq_f32",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            euclideanDistanceHandlers(),
 		},
 		{
-			BaseName:        "asm_normalise_f32",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        normaliseHandlers(),
+			BaseName:            "asm_normalise_f32",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            normaliseHandlers(),
 		},
 		{
-			BaseName:        "asm_sum_f64",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        sumF64Handlers(),
+			BaseName:            "asm_sum_f64",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            sumF64Handlers(),
 		},
 		{
-			BaseName:        "asm_add_f64",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        addF64Handlers(),
+			BaseName:            "asm_add_f64",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            addF64Handlers(),
 		},
 		{
-			BaseName:        "asm_dot_f64",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        dotF64Handlers(),
+			BaseName:            "asm_dot_f64",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            dotF64Handlers(),
 		},
 		{
-			BaseName:        "asm_scale_f64",
-			OutputDir:       vectormathsOutputDir,
-			BuildConstraint: vectormathsBuildConstraint,
-			Includes:        vectormathsIncludes,
-			Handlers:        scaleF64Handlers(),
+			BaseName:            "asm_scale_f64",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            scaleF64Handlers(),
 		},
 	}
 }

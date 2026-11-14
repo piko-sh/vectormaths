@@ -23,29 +23,43 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"piko.sh/asmgen"
 
 	vectormaths_amd64 "piko.sh/vectormaths/asm/asmgen_arch_amd64"
 	vectormaths_arm64 "piko.sh/vectormaths/asm/asmgen_arch_arm64"
+	vectormaths_wasm "piko.sh/vectormaths/asm/asmgen_arch_wasm"
 )
+
+var (
+	inlineCommentRegexp = regexp.MustCompile(`\s+//.*$`)
+)
+
+type memWriter struct {
+	files map[string][]byte
+}
+
+func (w *memWriter) WriteFile(path string, data []byte) error {
+	w.files[path] = data
+	return nil
+}
 
 func TestVectormathsInstructionParityWithOriginals(t *testing.T) {
 	architectures := []VectormathsArchitecturePort{
 		vectormaths_amd64.New(),
 		vectormaths_arm64.New(),
+		vectormaths_wasm.New(),
 	}
 
 	groups := FileGroups()
 	writer := &memWriter{files: make(map[string][]byte)}
 
 	err := asmgen.GenerateFiles(writer, architectures, groups, nil, nil)
-	if err != nil {
-		t.Fatalf("generate error: %v", err)
-	}
+	require.NoError(t, err)
 
 	originalDirectory := ".."
 
@@ -54,8 +68,7 @@ func TestVectormathsInstructionParityWithOriginals(t *testing.T) {
 
 		originalPath := filepath.Join(originalDirectory, filename)
 		originalData, err := os.ReadFile(originalPath)
-		if err != nil {
-			t.Errorf("original file not found for generated file %s", filename)
+		if !assert.NoErrorf(t, err, "original file not found for generated file %s", filename) {
 			continue
 		}
 
@@ -65,27 +78,15 @@ func TestVectormathsInstructionParityWithOriginals(t *testing.T) {
 		generatedTexts := extractTextNames(generatedInstructions)
 		originalTexts := extractTextNames(originalInstructions)
 
-		for _, name := range originalTexts {
-			if !slices.Contains(generatedTexts, name) {
-				t.Errorf("%s: original TEXT block %q missing from generated output", filename, name)
-			}
-		}
-
-		for _, name := range generatedTexts {
-			if !slices.Contains(originalTexts, name) {
-				t.Errorf("%s: generated output has extra TEXT block %q not present in original", filename, name)
-			}
-		}
+		assert.ElementsMatchf(t, originalTexts, generatedTexts, "%s: TEXT blocks differ between original and generated output", filename)
 
 		t.Logf("%s: original=%d instructions, generated=%d instructions, original TEXT blocks=%d, generated TEXT blocks=%d",
 			filename, len(originalInstructions), len(generatedInstructions), len(originalTexts), len(generatedTexts))
 
 		if len(originalInstructions) > 0 {
 			difference := math.Abs(float64(len(generatedInstructions)-len(originalInstructions))) / float64(len(originalInstructions))
-			if difference > 0.20 {
-				t.Errorf("%s: instruction count differs by %.0f%% (original=%d, generated=%d), exceeds 20%% tolerance",
-					filename, difference*100, len(originalInstructions), len(generatedInstructions))
-			}
+			assert.LessOrEqualf(t, difference, 0.20, "%s: instruction count differs by %.0f%% (original=%d, generated=%d), exceeds 20%% tolerance",
+				filename, difference*100, len(originalInstructions), len(generatedInstructions))
 		}
 	}
 }
@@ -102,10 +103,6 @@ func extractInstructions(content string) []string {
 	}
 	return result
 }
-
-var (
-	inlineCommentRegexp = regexp.MustCompile(`\s+//.*$`)
-)
 
 func stripInlineComment(line string) string {
 	trimmed := strings.TrimSpace(line)
@@ -132,13 +129,4 @@ func extractTextNames(lines []string) []string {
 		}
 	}
 	return names
-}
-
-type memWriter struct {
-	files map[string][]byte
-}
-
-func (w *memWriter) WriteFile(path string, data []byte) error {
-	w.files[path] = data
-	return nil
 }

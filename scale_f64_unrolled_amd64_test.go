@@ -24,42 +24,41 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestScaleF64KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		name string
-		fn   func(a []float64, k float64)
+		function func(a []float64, coefficient float64)
+		name     string
 	}{
-		{"SSE", scaleF64SSE},
-		{"AVX2", scaleF64AVX2},
+		{function: scaleF64SSE, name: "SSE"},
+		{function: scaleF64AVX2, name: "AVX2"},
 	}
 
 	coefficients := []float64{1.7, -0.31, 1.0 / 3.0}
 
-	for _, k := range kernels {
-		t.Run(k.name, func(t *testing.T) {
+	for _, kernel := range kernels {
+		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
 			for _, length := range scaleF64UnrolledBoundaryDims {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
 					t.Parallel()
 					rng := rand.New(rand.NewPCG(uint64(length)*0x9E3779B97F4A7C15+7, 0xFEEDFACEDEADC0DE))
 					original := make([]float64, length)
-					for i := range original {
-						original[i] = rng.Float64()*2 - 1
+					for index := range original {
+						original[index] = rng.Float64()*2 - 1
 					}
 					for _, coefficient := range coefficients {
 						work := make([]float64, length)
 						copy(work, original)
-						k.fn(work, coefficient)
-						for i := range work {
-							want := original[i] * coefficient
-							if work[i] != want {
-								t.Fatalf("%s dim=%d k=%v index=%d: got %v want %v",
-									k.name, length, coefficient, i, work[i], want)
-							}
+						kernel.function(work, coefficient)
+						for index := range work {
+							want := original[index] * coefficient
+							require.Equalf(t, want, work[index], "%s dim=%d k=%v index=%d", kernel.name, length, coefficient, index)
 						}
 					}
 				})

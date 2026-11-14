@@ -19,10 +19,10 @@
 package asmgen_arch_amd64
 
 import (
-	"strings"
-
 	"piko.sh/asmgen"
 	core "piko.sh/asmgen/asmgen_arch_amd64"
+
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 const (
@@ -43,6 +43,69 @@ func New() *VectormathsAMD64Arch {
 	return &VectormathsAMD64Arch{}
 }
 
+// EmitDotProduct implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitDotProduct(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitDotProduct(e, variant)
+}
+
+// EmitEuclideanDistanceSquared implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitEuclideanDistanceSquared(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitEuclideanDistanceSquared(e, variant)
+}
+
+// EmitNormalise implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitNormalise(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitNormalise(e, variant)
+}
+
+// EmitSum implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitSum(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitSum(e, variant)
+}
+
+// EmitAdd implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitAdd(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitAdd(e, variant)
+}
+
+// EmitDotF64 implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitDotF64(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitDotF64(e, variant)
+}
+
+// EmitScaleF64 implements VectormathsArchitecturePort.
+//
+// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
+// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
+// records simdvariant.ErrUnknownVariant.
+func (*VectormathsAMD64Arch) EmitScaleF64(e *asmgen.Emitter, variant simdvariant.Variant) {
+	(&amd64VectormathsOps{}).EmitScaleF64(e, variant)
+}
+
 // inst emits a tab-indented instruction line with the mnemonic padded to
 // mnemonicColumnWidth columns (the standard alignment for amd64 Plan 9 assembly).
 //
@@ -50,63 +113,5 @@ func New() *VectormathsAMD64Arch {
 // Takes mnemonic (string) which is the assembly mnemonic to emit.
 // Takes operands (string) which is the operand string to append after padding.
 func inst(e *asmgen.Emitter, mnemonic, operands string) {
-	padding := max(mnemonicColumnWidth-len(mnemonic), 1)
-	e.Instruction(mnemonic + strings.Repeat(" ", padding) + operands)
-}
-
-// EmitDotProduct implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which selects the SIMD variant ("SSE" or "AVX2").
-func (*VectormathsAMD64Arch) EmitDotProduct(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitDotProduct(e, variant)
-}
-
-// EmitEuclideanDistanceSquared implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which selects the SIMD variant ("SSE" or "AVX2").
-func (*VectormathsAMD64Arch) EmitEuclideanDistanceSquared(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitEuclideanDistanceSquared(e, variant)
-}
-
-// EmitNormalise implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which selects the SIMD variant ("SSE" or "AVX2").
-func (*VectormathsAMD64Arch) EmitNormalise(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitNormalise(e, variant)
-}
-
-// EmitSum implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (*VectormathsAMD64Arch) EmitSum(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitSum(e, variant)
-}
-
-// EmitAdd implements VectormathsArchitecturePort. Phase E placeholder for the float64
-// pointwise add kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which must be "SSE" or "AVX2".
-func (*VectormathsAMD64Arch) EmitAdd(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitAdd(e, variant)
-}
-
-// EmitDotF64 implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which selects the SIMD variant ("SSE" or "AVX2").
-func (*VectormathsAMD64Arch) EmitDotF64(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitDotF64(e, variant)
-}
-
-// EmitScaleF64 implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (string) which selects the SIMD variant ("SSE" or "AVX2").
-func (*VectormathsAMD64Arch) EmitScaleF64(e *asmgen.Emitter, variant string) {
-	(&amd64VectormathsOps{}).EmitScaleF64(e, variant)
+	e.Columned(mnemonicColumnWidth, mnemonic, operands)
 }

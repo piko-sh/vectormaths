@@ -25,6 +25,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 var (
@@ -38,20 +40,18 @@ var (
 
 func TestEuclidSqF32_UnrolledBoundaryDims(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0xEC11D, 0x5C1A0))
-	for _, n := range euclidSqUnrolledBoundaryDims {
-		t.Run(fmt.Sprintf("dim=%d", n), func(t *testing.T) {
-			a := make([]float32, n)
-			b := make([]float32, n)
-			for i := range a {
-				a[i] = rng.Float32()*2 - 1
-				b[i] = rng.Float32()*2 - 1
+	for _, dimension := range euclidSqUnrolledBoundaryDims {
+		t.Run(fmt.Sprintf("dim=%d", dimension), func(t *testing.T) {
+			a := make([]float32, dimension)
+			b := make([]float32, dimension)
+			for index := range a {
+				a[index] = rng.Float32()*2 - 1
+				b[index] = rng.Float32()*2 - 1
 			}
 			want := scalarEuclidSqF32(a, b)
 			got := euclidSqF32Kern(a, b)
-			tol := float32(math.Max(1e-4, math.Abs(float64(want))*1e-5))
-			if math.Abs(float64(got-want)) > float64(tol) {
-				t.Errorf("dim=%d: got %v want %v (tol %v)", n, got, want, tol)
-			}
+			tolerance := float32(math.Max(1e-4, math.Abs(float64(want))*1e-5))
+			assert.InDeltaf(t, want, got, float64(tolerance), "dim=%d: got %v want %v (tol %v)", dimension, got, want, tolerance)
 		})
 	}
 }
@@ -63,14 +63,13 @@ func BenchmarkEuclidSqF32_Production(b *testing.B) {
 			rng := rand.New(rand.NewPCG(uint64(dim), uint64(dim)>>1|1))
 			a := make([]float32, dim)
 			v := make([]float32, dim)
-			for i := range a {
-				a[i] = rng.Float32()*2 - 1
-				v[i] = rng.Float32()*2 - 1
+			for index := range a {
+				a[index] = rng.Float32()*2 - 1
+				v[index] = rng.Float32()*2 - 1
 			}
-			b.ResetTimer()
 			b.SetBytes(int64(dim) * 4 * 2)
 			var sink float32
-			for range b.N {
+			for b.Loop() {
 				sink = euclidSqF32Kern(a, v)
 			}
 			productionEuclidSqSink = sink

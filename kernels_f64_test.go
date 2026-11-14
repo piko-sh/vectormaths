@@ -19,15 +19,16 @@
 package vectormaths
 
 import (
-	"math"
 	"math/rand"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func scalarDotF64(a, b []float64) float64 {
 	sum := 0.0
-	for i := range a {
-		sum += a[i] * b[i]
+	for index := range a {
+		sum += a[index] * b[index]
 	}
 	return sum
 }
@@ -46,15 +47,13 @@ func TestDotF64Boundaries(t *testing.T) {
 	for length := 0; length <= 17; length++ {
 		a := make([]float64, length)
 		b := make([]float64, length)
-		for i := range a {
-			a[i] = rng.NormFloat64()
-			b[i] = rng.NormFloat64()
+		for index := range a {
+			a[index] = rng.NormFloat64()
+			b[index] = rng.NormFloat64()
 		}
 		got := DotF64(a, b)
 		want := scalarDotF64(a, b)
-		if math.Abs(got-want) > 1e-9 {
-			t.Errorf("len=%d: DotF64 got %v want %v", length, got, want)
-		}
+		assert.InDeltaf(t, want, got, 1e-9, "len=%d: DotF64 got %v want %v", length, got, want)
 	}
 }
 
@@ -63,14 +62,12 @@ func TestSumF64Boundaries(t *testing.T) {
 	rng := rand.New(rand.NewSource(0xCAFEBABE))
 	for length := 0; length <= 17; length++ {
 		a := make([]float64, length)
-		for i := range a {
-			a[i] = rng.NormFloat64()
+		for index := range a {
+			a[index] = rng.NormFloat64()
 		}
 		got := SumF64(a)
 		want := scalarSumF64(a)
-		if math.Abs(got-want) > 1e-9 {
-			t.Errorf("len=%d: SumF64 got %v want %v", length, got, want)
-		}
+		assert.InDeltaf(t, want, got, 1e-9, "len=%d: SumF64 got %v want %v", length, got, want)
 	}
 }
 
@@ -82,16 +79,14 @@ func TestAddF64Boundaries(t *testing.T) {
 		b := make([]float64, length)
 		dst := make([]float64, length)
 		want := make([]float64, length)
-		for i := range a {
-			a[i] = rng.NormFloat64()
-			b[i] = rng.NormFloat64()
-			want[i] = a[i] + b[i]
+		for index := range a {
+			a[index] = rng.NormFloat64()
+			b[index] = rng.NormFloat64()
+			want[index] = a[index] + b[index]
 		}
 		AddF64(dst, a, b)
-		for i := range dst {
-			if math.Abs(dst[i]-want[i]) > 1e-12 {
-				t.Errorf("len=%d index=%d: AddF64 got %v want %v", length, i, dst[i], want[i])
-			}
+		for index := range dst {
+			assert.InDeltaf(t, want[index], dst[index], 1e-12, "len=%d index=%d: AddF64 got %v want %v", length, index, dst[index], want[index])
 		}
 	}
 }
@@ -101,18 +96,16 @@ func TestScaleF64Boundaries(t *testing.T) {
 	rng := rand.New(rand.NewSource(0xBADF00D))
 	for length := 0; length <= 17; length++ {
 		original := make([]float64, length)
-		for i := range original {
-			original[i] = rng.NormFloat64()
+		for index := range original {
+			original[index] = rng.NormFloat64()
 		}
-		k := rng.NormFloat64() + 1.0
+		coefficient := rng.NormFloat64() + 1.0
 		work := make([]float64, length)
 		copy(work, original)
-		ScaleF64(work, k)
-		for i := range work {
-			want := original[i] * k
-			if math.Abs(work[i]-want) > 1e-12 {
-				t.Errorf("len=%d index=%d: ScaleF64 got %v want %v", length, i, work[i], want)
-			}
+		ScaleF64(work, coefficient)
+		for index := range work {
+			want := original[index] * coefficient
+			assert.InDeltaf(t, want, work[index], 1e-12, "len=%d index=%d: ScaleF64 got %v want %v", length, index, work[index], want)
 		}
 	}
 }

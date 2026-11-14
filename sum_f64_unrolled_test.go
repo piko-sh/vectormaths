@@ -23,6 +23,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 var (
@@ -41,11 +43,11 @@ func kahanSumF64(a []float64) float64 {
 	return sum
 }
 
-func makeSumF64Input(n int, seed1, seed2 uint64) []float64 {
+func makeSumF64Input(dimension int, seed1, seed2 uint64) []float64 {
 	rng := rand.New(rand.NewPCG(seed1, seed2))
-	out := make([]float64, n)
-	for i := range out {
-		out[i] = rng.Float64()*2 - 1
+	out := make([]float64, dimension)
+	for index := range out {
+		out[index] = rng.Float64()*2 - 1
 	}
 	return out
 }
@@ -61,18 +63,15 @@ func TestSumF64ProductionBoundaries(t *testing.T) {
 		4095, 4096, 4097,
 	}
 
-	for _, n := range dims {
-		t.Run(fmt.Sprintf("dim=%d", n), func(t *testing.T) {
+	for _, dimension := range dims {
+		t.Run(fmt.Sprintf("dim=%d", dimension), func(t *testing.T) {
 			t.Parallel()
 
-			a := makeSumF64Input(n, uint64(n)*0x9E3779B97F4A7C15+1, 0xBADF00DCAFEBABE)
+			a := makeSumF64Input(dimension, uint64(dimension)*0x9E3779B97F4A7C15+1, 0xBADF00DCAFEBABE)
 			want := kahanSumF64(a)
 			got := SumF64(a)
-			tol := math.Max(1e-9, math.Abs(want)*1e-12)
-			if math.Abs(got-want) > tol {
-				t.Errorf("SumF64 dim=%d: got %v want %v (diff=%g, tol=%g)",
-					n, got, want, math.Abs(got-want), tol)
-			}
+			tolerance := math.Max(1e-9, math.Abs(want)*1e-12)
+			assert.InDeltaf(t, want, got, tolerance, "SumF64 dim=%d: got %v want %v (diff=%g, tol=%g)", dimension, got, want, math.Abs(got-want), tolerance)
 		})
 	}
 }
@@ -81,10 +80,9 @@ func BenchmarkSumF64_Production(b *testing.B) {
 	for _, dim := range sumF64ProductionBenchDims {
 		b.Run(fmt.Sprintf("dim=%d", dim), func(b *testing.B) {
 			a := makeSumF64Input(dim, 1, 2)
-			b.ResetTimer()
 			b.SetBytes(int64(dim) * 8)
 			var sink float64
-			for range b.N {
+			for b.Loop() {
 				sink = SumF64(a)
 			}
 			sumF64ProductionSink = sink

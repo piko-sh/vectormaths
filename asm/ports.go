@@ -23,12 +23,16 @@ import (
 
 	vectormaths_amd64 "piko.sh/vectormaths/asm/asmgen_arch_amd64"
 	vectormaths_arm64 "piko.sh/vectormaths/asm/asmgen_arch_arm64"
+	vectormaths_wasm "piko.sh/vectormaths/asm/asmgen_arch_wasm"
+	"piko.sh/vectormaths/asm/simdvariant"
 )
 
 var (
 	_ VectormathsArchitecturePort = (*vectormaths_amd64.VectormathsAMD64Arch)(nil)
 
 	_ VectormathsArchitecturePort = (*vectormaths_arm64.VectormathsARM64Arch)(nil)
+
+	_ VectormathsArchitecturePort = (*vectormaths_wasm.VectormathsWASMArch)(nil)
 )
 
 // VectormathsArchitecturePort extends the core ArchitecturePort with SIMD vectormaths
@@ -38,28 +42,49 @@ type VectormathsArchitecturePort interface {
 
 	// EmitDotProduct emits the dot product assembly function body for the given SIMD
 	// variant.
-	EmitDotProduct(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitDotProduct(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
 	// EmitEuclideanDistanceSquared emits the squared Euclidean distance assembly function
 	// body for the given SIMD variant.
-	EmitEuclideanDistanceSquared(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitEuclideanDistanceSquared(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
 	// EmitNormalise emits the in-place normalisation assembly function body for the given
 	// SIMD variant.
-	EmitNormalise(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitNormalise(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
 	// EmitSum emits the float64 slice sum assembly function body for the given SIMD variant.
-	EmitSum(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitSum(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
 	// EmitAdd emits the float64 pointwise add assembly function body for the given SIMD
 	// variant.
-	EmitAdd(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitAdd(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
 	// EmitDotF64 emits the float64 dot product assembly function body for the given SIMD
 	// variant.
-	EmitDotF64(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitDotF64(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
 	// EmitScaleF64 emits the in-place float64 vector-by-scalar multiply assembly function
 	// body for the given SIMD variant.
-	EmitScaleF64(emitter *asmgen.Emitter, variant string)
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitScaleF64(emitter *asmgen.Emitter, variant simdvariant.Variant)
 }

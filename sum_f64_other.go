@@ -20,8 +20,7 @@
 
 package vectormaths
 
-// SumF64 reduces a []float64 to its sum on architectures piko does not (yet) ship
-// hand-written SIMD for. Pure Go fallback.
+// SumF64 reduces a float64 slice to its sum.
 //
 // Takes a ([]float64) which is the operand slice.
 //

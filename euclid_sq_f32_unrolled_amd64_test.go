@@ -25,21 +25,23 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEuclidSqF32KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		name string
-		fn   func(a, b []float32) float32
+		function func(a, b []float32) float32
+		name     string
 	}{
-		{"SSE", euclidSqF32SSE},
-		{"AVX2", euclidSqF32AVX2},
+		{function: euclidSqF32SSE, name: "SSE"},
+		{function: euclidSqF32AVX2, name: "AVX2"},
 	}
 
-	for _, k := range kernels {
-		t.Run(k.name, func(t *testing.T) {
+	for _, kernel := range kernels {
+		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
 			for _, length := range euclidSqUnrolledBoundaryDims {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
@@ -47,17 +49,14 @@ func TestEuclidSqF32KernelBoundariesAMD64(t *testing.T) {
 					rng := rand.New(rand.NewPCG(uint64(length)*0x9E3779B97F4A7C15+4, 0xCAFEF00DBEEFFACE))
 					a := make([]float32, length)
 					b := make([]float32, length)
-					for i := range a {
-						a[i] = rng.Float32()*2 - 1
-						b[i] = rng.Float32()*2 - 1
+					for index := range a {
+						a[index] = rng.Float32()*2 - 1
+						b[index] = rng.Float32()*2 - 1
 					}
 					want := scalarEuclidSqF32(a, b)
-					got := k.fn(a, b)
+					got := kernel.function(a, b)
 					tolerance := float32(math.Max(1e-4, math.Abs(float64(want))*1e-5))
-					if math.Abs(float64(got-want)) > float64(tolerance) {
-						t.Fatalf("%s dim=%d: got %v want %v (tol %v)",
-							k.name, length, got, want, tolerance)
-					}
+					require.InDeltaf(t, want, got, float64(tolerance), "%s dim=%d: got %v want %v (tol %v)", kernel.name, length, got, want, tolerance)
 				})
 			}
 		})

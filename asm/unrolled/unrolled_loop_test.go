@@ -122,7 +122,7 @@ func TestEmitUnrolledReduction_NoBlanksBetweenSlots(t *testing.T) {
 		BytesPerElement:     8,
 		BlanksBetweenSlots:  false,
 		EmitPrologue:        func(e *asmgen.Emitter, _ int, _ string) { e.Raw("\tP\n") },
-		EmitOneAccumBody:    func(e *asmgen.Emitter, acc string, _ int, _ int) { e.Raw("\tB " + acc + "\n") },
+		EmitOneAccumBody:    func(e *asmgen.Emitter, accumulator string, _ int, _ int) { e.Raw("\tB " + accumulator + "\n") },
 		EmitLoopFooter:      func(e *asmgen.Emitter, _ int) { e.Raw("\tF\n") },
 		EmitFold:            func(e *asmgen.Emitter, _ []string) { e.Raw("\tFOLD\n") },
 		EmitNarrowerLoop:    func(e *asmgen.Emitter) { e.Raw("\tN\n") },

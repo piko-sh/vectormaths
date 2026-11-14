@@ -24,7 +24,8 @@ package vectormaths
 // slices must have the same length.
 //
 // Takes dst ([]float64) which is the destination, mutated in place.
-// Takes a, b ([]float64) which are the operand slices.
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
 //
 //go:noescape
 func addF64SSE(dst, a, b []float64)
@@ -32,18 +33,22 @@ func addF64SSE(dst, a, b []float64)
 // addF64AVX2 computes dst[i] = a[i] + b[i] using AVX2 (4 doubles per iteration).
 //
 // Takes dst ([]float64) which is the destination, mutated in place.
-// Takes a, b ([]float64) which are the operand slices.
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
 //
 //go:noescape
 func addF64AVX2(dst, a, b []float64)
 
-// AddF64 writes dst[i] = a[i] + b[i] for every i, dispatching to the widest SIMD variant
-// the CPU supports. Caller must ensure len(dst) == len(a) == len(b); the kernel iterates
-// len(dst) elements.
+// AddF64 writes dst[i] = a[i] + b[i] for every element.
+//
+// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
 //
 // Takes dst ([]float64) which is the destination slice.
-// Takes a, b ([]float64) which are the operand slices.
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
 func AddF64(dst, a, b []float64) {
+	requireEqualLengths("AddF64", len(dst), len(a))
+	requireEqualLengths("AddF64", len(dst), len(b))
 	if hasAVX2F64 {
 		addF64AVX2(dst, a, b)
 		return

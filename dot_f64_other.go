@@ -20,13 +20,16 @@
 
 package vectormaths
 
-// DotF64 computes the scalar dot product on architectures piko does not (yet) ship
-// hand-written SIMD for. Pure Go fallback; correct on every Go-supported target.
+// DotF64 computes the dot product of two float64 slices.
 //
-// Takes a, b ([]float64) which are the equal-length operand vectors.
+// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
 //
-// Returns the scalar dot product sum(a[i]*b[i]).
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
+//
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 func DotF64(a, b []float64) float64 {
+	requireEqualLengths("DotF64", len(a), len(b))
 	sum := 0.0
 	for i := range a {
 		sum += a[i] * b[i]

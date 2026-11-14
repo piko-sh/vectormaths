@@ -23,6 +23,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -36,8 +38,8 @@ var (
 
 func productionDotTolerance(a, b []float32) float64 {
 	var sumAbs float64
-	for i := range a {
-		sumAbs += math.Abs(float64(a[i]) * float64(b[i]))
+	for index := range a {
+		sumAbs += math.Abs(float64(a[index]) * float64(b[index]))
 	}
 	dim := len(a)
 	noise := math.Sqrt(float64(dim)) * sumAbs * 6e-8
@@ -52,16 +54,14 @@ func TestDotF32_ProductionBoundary(t *testing.T) {
 			rng := rand.New(rand.NewPCG(uint64(dim)*1234+1, 5678))
 			a := make([]float32, dim)
 			b := make([]float32, dim)
-			for i := range a {
-				a[i] = rng.Float32()*2 - 1
-				b[i] = rng.Float32()*2 - 1
+			for index := range a {
+				a[index] = rng.Float32()*2 - 1
+				b[index] = rng.Float32()*2 - 1
 			}
 			want := scalarDotF32(a, b)
 			got := dotF32(a, b)
-			tol := productionDotTolerance(a, b)
-			if math.Abs(float64(got-want)) > tol {
-				t.Fatalf("dim=%d: got %v want %v (tol %v)", dim, got, want, tol)
-			}
+			tolerance := productionDotTolerance(a, b)
+			require.InDeltaf(t, want, got, tolerance, "dim=%d: got %v want %v (tol %v)", dim, got, want, tolerance)
 		})
 	}
 }
@@ -75,16 +75,14 @@ func TestDotF32_ProductionRandomised(t *testing.T) {
 			rng := rand.New(rand.NewPCG(uint64(trial)*99+1, uint64(dim)+1))
 			a := make([]float32, dim)
 			b := make([]float32, dim)
-			for i := range a {
-				a[i] = (rng.Float32()*2 - 1) * 10
-				b[i] = (rng.Float32()*2 - 1) * 10
+			for index := range a {
+				a[index] = (rng.Float32()*2 - 1) * 10
+				b[index] = (rng.Float32()*2 - 1) * 10
 			}
 			want := scalarDotF32(a, b)
 			got := dotF32(a, b)
-			tol := productionDotTolerance(a, b)
-			if math.Abs(float64(got-want)) > tol {
-				t.Fatalf("trial=%d dim=%d: got %v want %v (tol %v)", trial, dim, got, want, tol)
-			}
+			tolerance := productionDotTolerance(a, b)
+			require.InDeltaf(t, want, got, tolerance, "trial=%d dim=%d: got %v want %v (tol %v)", trial, dim, got, want, tolerance)
 		})
 	}
 }
@@ -95,15 +93,14 @@ func BenchmarkDotF32_Production(b *testing.B) {
 			rng := rand.New(rand.NewPCG(42, 7))
 			a := make([]float32, dim)
 			v := make([]float32, dim)
-			for i := range a {
-				a[i] = rng.Float32()
-				v[i] = rng.Float32()
+			for index := range a {
+				a[index] = rng.Float32()
+				v[index] = rng.Float32()
 			}
-			b.ResetTimer()
 			b.ReportAllocs()
 			b.SetBytes(int64(dim) * 4 * 2)
 			var sink float32
-			for range b.N {
+			for b.Loop() {
 				sink = dotF32(a, v)
 			}
 			runtimeKeepAliveDotF32 = sink

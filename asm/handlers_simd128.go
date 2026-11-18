@@ -81,19 +81,9 @@ func handlerEuclidSqF32WASM() asmgen.HandlerDefinition[VectormathsArchitecturePo
 //
 // Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting wasm.
 func handlerNormaliseF32WASM() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
-	return wasmHandler("normaliseF32", "normaliseF32 scales an f32 vector to unit length using wasm SIMD128.", "$0-24",
+	return wasmHandler("normaliseF32", "normaliseF32 scales normal-range v to unit length and returns its sum of squares.", "$0-28",
 		func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
 			architecture.EmitNormalise(emitter, simdvariant.SIMD128)
-		})
-}
-
-// handlerSumF64WASM returns the wasm SIMD128 float64 sum handler.
-//
-// Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting wasm.
-func handlerSumF64WASM() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
-	return wasmHandler("sumF64Kern", "sumF64Kern computes sum(a[i]) for f64 vectors using wasm SIMD128.", "$0-32",
-		func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
-			architecture.EmitSum(emitter, simdvariant.SIMD128)
 		})
 }
 

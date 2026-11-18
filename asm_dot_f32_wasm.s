@@ -34,11 +34,11 @@ TEXT ·dotF32(SB), NOSPLIT, $0-52
 	F32x4Splat
 	Set V0
 	Block
+		Get R3
+		I64Const $4
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $4
-			I64LtU
-			BrIf $1
 			Get V0
 			Get R0
 			I32WrapI64
@@ -61,7 +61,10 @@ TEXT ·dotF32(SB), NOSPLIT, $0-52
 			I64Const $4
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $4
+			I64GeU
+			BrIf $0
 		End
 	End
 	Get V0
@@ -77,11 +80,11 @@ TEXT ·dotF32(SB), NOSPLIT, $0-52
 	F32Add
 	Set F0
 	Block
+		Get R3
+		I64Const $1
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $1
-			I64LtU
-			BrIf $1
 			Get F0
 			Get R0
 			I32WrapI64
@@ -104,7 +107,10 @@ TEXT ·dotF32(SB), NOSPLIT, $0-52
 			I64Const $1
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $1
+			I64GeU
+			BrIf $0
 		End
 	End
 	Get SP

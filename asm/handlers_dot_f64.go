@@ -27,12 +27,12 @@ import (
 // dotF64Handlers returns the handler definitions for the float64 dot product SIMD
 // functions across all supported architectures.
 //
-// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing SSE, AVX2,
-// and NEON variants.
+// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing all
+// supported variants.
 func dotF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return []asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		handlerDotF64SSE(),
-		handlerDotF64AVX2(),
+		handlerDotF64AVX2FMA(),
 		handlerDotF64NEON(),
 		handlerDotF64WASM(),
 	}
@@ -46,7 +46,7 @@ func dotF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerDotF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "dotF64SSE",
-		Comment:       "dotF64SSE computes sum(a[i]*b[i]) for f64 vectors using 4-way SSE2 unrolling.",
+		Comment:       "dotF64SSE computes sum(a[i]*b[i]) for f64 vectors using SSE2.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-56", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -55,15 +55,15 @@ func handlerDotF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	}
 }
 
-// handlerDotF64AVX2 returns the handler definition for the AVX2 float64 dot product
-// function.
+// handlerDotF64AVX2FMA returns the handler definition for the AVX2 and FMA float64 dot
+// product function.
 //
 // Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting amd64 with a
 // $0-56 NOSPLIT frame.
-func handlerDotF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
+func handlerDotF64AVX2FMA() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
-		Name:          "dotF64AVX2",
-		Comment:       "dotF64AVX2 computes sum(a[i]*b[i]) for f64 vectors using 8-way AVX2 unrolling.",
+		Name:          "dotF64AVX2FMA",
+		Comment:       "dotF64AVX2FMA computes sum(a[i]*b[i]) for f64 vectors using AVX2 FMA.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-56", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -80,7 +80,7 @@ func handlerDotF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerDotF64NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "dotF64Kern",
-		Comment:       "dotF64Kern computes sum(a[i]*b[i]) for f64 vectors using 8-way NEON unrolling.",
+		Comment:       "dotF64Kern computes sum(a[i]*b[i]) for f64 vectors using NEON.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-56", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {

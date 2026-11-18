@@ -27,6 +27,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/cpu"
 )
 
 var (
@@ -41,16 +42,20 @@ func TestNormaliseF32KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		function func(v []float32)
-		name     string
+		function  func(v []float32) float32
+		name      string
+		supported bool
 	}{
-		{function: normaliseF32SSE, name: "SSE"},
-		{function: normaliseF32AVX2, name: "AVX2"},
+		{function: normaliseF32SSE, name: "SSE", supported: true},
+		{function: normaliseF32AVX2, name: "AVX2", supported: cpu.X86.HasAVX2},
 	}
 
 	for _, kernel := range kernels {
 		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
+			if !kernel.supported {
+				t.Skip("the CPU lacks the kernel's instruction set")
+			}
 			for _, length := range normaliseF32KernelBoundaryDimsAMD64 {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
 					t.Parallel()
@@ -64,7 +69,9 @@ func TestNormaliseF32KernelBoundariesAMD64(t *testing.T) {
 					scalarNormaliseF32(want)
 					got := make([]float32, length)
 					copy(got, original)
-					kernel.function(got)
+					sum := kernel.function(got)
+					wantSum := scalarDotF32(original, original)
+					require.InDeltaf(t, wantSum, sum, 1e-5*math.Max(1, float64(wantSum)), "%s dim=%d: sum of squares", kernel.name, length)
 					for index := range got {
 						if want[index] == 0 {
 							require.InDeltaf(t, 0, got[index], 1e-6, "%s dim=%d index=%d: got %v want ~0", kernel.name, length, index, got[index])

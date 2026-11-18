@@ -45,6 +45,14 @@ const (
 	variantCount
 )
 
+const (
+	// vectorBytes is the width of a 128-bit vector register in bytes.
+	vectorBytes = 16
+
+	// avx2VectorBytes is the width of an AVX2 YMM register in bytes.
+	avx2VectorBytes = 32
+)
+
 var (
 	// ErrUnknownVariant is recorded when an adapter is asked to emit a kernel for a variant
 	// it does not implement.
@@ -67,6 +75,16 @@ func (v Variant) String() string {
 		return variantNames[v]
 	}
 	return "Variant(" + strconv.Itoa(int(v)) + ")"
+}
+
+// VectorBytes returns the width of one vector register of the variant, in bytes.
+//
+// Returns int which is 32 for AVX2 and 16 for every other variant.
+func (v Variant) VectorBytes() int {
+	if v == AVX2 {
+		return avx2VectorBytes
+	}
+	return vectorBytes
 }
 
 // Unsupported records that an adapter cannot emit an operation for a SIMD variant.

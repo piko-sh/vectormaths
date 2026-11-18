@@ -43,7 +43,7 @@ func TestEmitDotProductNEON(t *testing.T) {
 
 	assert.Contains(t, output, "VLD1")
 	assert.Contains(t, output, "VFMLA")
-	assert.Contains(t, output, "WORD $0x6E20D400", "expected FADDP word encoding")
+	assert.Contains(t, output, "VFADDP V0.S4, V0.S4, V0.S4", "expected FADDP.4S")
 	assert.Contains(t, output, "FMOVS")
 	assert.Contains(t, output, "RET")
 }
@@ -54,7 +54,7 @@ func TestEmitEuclideanDistanceSquaredNEON(t *testing.T) {
 	})
 
 	assert.Contains(t, output, "VLD1")
-	assert.Contains(t, output, "WORD $0x4EA2D421", "expected FSUB word encoding")
+	assert.Contains(t, output, "VFSUB V2.S4, V1.S4, V1.S4", "expected FSUB V1.4S, V1.4S, V2.4S")
 	assert.Contains(t, output, "VFMLA")
 	assert.Contains(t, output, "RET")
 }
@@ -66,8 +66,8 @@ func TestEmitNormaliseNEON(t *testing.T) {
 
 	assert.Contains(t, output, "FSQRTS")
 	assert.Contains(t, output, "FMOVS $1.0")
-	assert.Contains(t, output, "WORD $0x4E040421", "expected DUP word encoding")
-	assert.Contains(t, output, "WORD $0x6E21DC42", "expected FMUL word encoding")
+	assert.Contains(t, output, "VDUP V1.S[0], V1.S4", "expected DUP V1.4S, V1.S[0]")
+	assert.Contains(t, output, "VFMUL V1.S4, V2.S4, V2.S4", "expected FMUL V2.4S, V2.4S, V1.4S")
 	assert.Contains(t, output, "RET")
 }
 
@@ -77,9 +77,9 @@ func TestEmitDotF64NEON(t *testing.T) {
 	})
 
 	assert.Contains(t, output, "VLD1")
-	assert.Contains(t, output, "WORD $0x4E62CC20", "expected FMLA V0.2D, V1.2D, V2.2D encoding")
-	assert.Contains(t, output, "WORD $0x4E62CC24", "expected FMLA V4.2D, V1.2D, V2.2D encoding")
-	assert.Contains(t, output, "WORD $0x6E60D400", "expected FADDP.2D word encoding")
+	assert.Contains(t, output, "VFMLA V2.D2, V1.D2, V0.D2", "expected FMLA V0.2D, V1.2D, V2.2D")
+	assert.Contains(t, output, "VFMLA V2.D2, V1.D2, V4.D2", "expected FMLA V4.2D, V1.2D, V2.2D")
+	assert.Contains(t, output, "VFADDP V0.D2, V0.D2, V0.D2", "expected FADDP.2D")
 	assert.Contains(t, output, "FMOVD")
 	assert.Contains(t, output, "RET")
 }
@@ -91,25 +91,17 @@ func TestEmitScaleF64NEON(t *testing.T) {
 
 	assert.Contains(t, output, "VLD1")
 	assert.Contains(t, output, "VST1")
-	assert.Contains(t, output, "WORD $0x4E0804E7", "expected DUP V7.2D, V7.D[0] encoding")
-	assert.Contains(t, output, "WORD $0x6E67DC00", "expected FMUL.2D word encoding for V0, V0, V7")
+	assert.Contains(t, output, "VDUP V7.D[0], V7.D2", "expected DUP V7.2D, V7.D[0]")
+	assert.Contains(t, output, "VFMUL V7.D2, V0.D2, V0.D2", "expected FMUL.2D for V0, V0, V7")
 	assert.Contains(t, output, "RET")
 }
 
-func TestNEONFMLA2DEncoding(t *testing.T) {
-	assert.Equal(t, uint32(0x4E60CC00), neonFMLA2D(0, 0, 0), "FMLA V0.2D,V0.2D,V0.2D")
-	assert.Equal(t, uint32(0x4E62CC20), neonFMLA2D(0, 1, 2), "FMLA V0.2D,V1.2D,V2.2D")
-	assert.Equal(t, uint32(0x4E62CC24), neonFMLA2D(4, 1, 2), "FMLA V4.2D,V1.2D,V2.2D")
-}
+func TestNEONThreeSame(t *testing.T) {
+	t.Parallel()
 
-func TestNEONFMUL2DEncoding(t *testing.T) {
-	assert.Equal(t, uint32(0x6E60DC00), neonFMUL2D(0, 0, 0), "FMUL V0.2D,V0.2D,V0.2D")
-	assert.Equal(t, uint32(0x6E67DC00), neonFMUL2D(0, 0, 7), "FMUL V0.2D,V0.2D,V7.2D")
-}
-
-func TestNEONDUP2DFromDoubleEncoding(t *testing.T) {
-	assert.Equal(t, uint32(0x4E080400), neonDUP2DFromDouble(0, 0), "DUP V0.2D, V0.D[0]")
-	assert.Equal(t, uint32(0x4E0804E7), neonDUP2DFromDouble(7, 7), "DUP V7.2D, V7.D[0]")
+	assert.Equal(t, "V2.D2, V1.D2, V0.D2", neonThreeSame("D2", 0, 1, 2), "FMLA V0.2D,V1.2D,V2.2D")
+	assert.Equal(t, "V7.D2, V0.D2, V0.D2", neonThreeSame("D2", 0, 0, 7), "FMUL V0.2D,V0.2D,V7.2D")
+	assert.Equal(t, "V10.S4, V0.S4, V0.S4", neonThreeSame("S4", 0, 0, 10), "FADD V0.4S,V0.4S,V10.4S")
 }
 
 func TestEmitRecordsUnsupportedVariants(t *testing.T) {
@@ -119,7 +111,6 @@ func TestEmitRecordsUnsupportedVariants(t *testing.T) {
 		"EmitDotProduct":               (*VectormathsARM64Arch).EmitDotProduct,
 		"EmitEuclideanDistanceSquared": (*VectormathsARM64Arch).EmitEuclideanDistanceSquared,
 		"EmitNormalise":                (*VectormathsARM64Arch).EmitNormalise,
-		"EmitSum":                      (*VectormathsARM64Arch).EmitSum,
 		"EmitAdd":                      (*VectormathsARM64Arch).EmitAdd,
 		"EmitDotF64":                   (*VectormathsARM64Arch).EmitDotF64,
 		"EmitScaleF64":                 (*VectormathsARM64Arch).EmitScaleF64,
@@ -181,8 +172,6 @@ func TestInvalidRegistersStopEmission(t *testing.T) {
 		emit func(emitter *asmgen.Emitter)
 		name string
 	}{
-		{name: "sum accumulator", emit: func(emitter *asmgen.Emitter) { sumF64NEONAccumBody(emitter, "X9", 0, 0) }},
-		{name: "sum fold", emit: func(emitter *asmgen.Emitter) { sumF64NEONFold(emitter, []string{"V0", "Q1"}) }},
 		{name: "f32 fold", emit: func(emitter *asmgen.Emitter) { foldF32NEON(emitter, []string{"V0", "V99"}) }},
 		{name: "dot f64 fold", emit: func(emitter *asmgen.Emitter) { dotF64NEONFold(emitter, []string{"V0", "W"}) }},
 		{name: "scale slot past the registers", emit: func(emitter *asmgen.Emitter) { scaleF64NEONSlotBody(emitter, 64) }},
@@ -205,7 +194,6 @@ func TestEveryKernelEmitsACompleteBody(t *testing.T) {
 		"EmitDotProduct":               (*VectormathsARM64Arch).EmitDotProduct,
 		"EmitEuclideanDistanceSquared": (*VectormathsARM64Arch).EmitEuclideanDistanceSquared,
 		"EmitNormalise":                (*VectormathsARM64Arch).EmitNormalise,
-		"EmitSum":                      (*VectormathsARM64Arch).EmitSum,
 		"EmitAdd":                      (*VectormathsARM64Arch).EmitAdd,
 		"EmitDotF64":                   (*VectormathsARM64Arch).EmitDotF64,
 		"EmitScaleF64":                 (*VectormathsARM64Arch).EmitScaleF64,

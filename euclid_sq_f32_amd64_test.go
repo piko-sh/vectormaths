@@ -35,10 +35,7 @@ func TestEuclidSqF32DispatchesEveryPath(t *testing.T) {
 	}
 	for _, mode := range dispatchModes {
 		t.Run(mode.name, func(t *testing.T) {
-			if !mode.supported {
-				t.Skip("CPU lacks AVX2")
-			}
-			forceDispatch(t, &hasAVX2, mode.avx2)
+			forceDispatchMode(t, mode)
 			assert.InDelta(t, expected, euclidSqF32Kern(a, b), 1e-3)
 		})
 	}

@@ -25,17 +25,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNormaliseF32DispatchesEveryPath(t *testing.T) {
 	for _, mode := range dispatchModes {
 		t.Run(mode.name, func(t *testing.T) {
-			if !mode.supported {
-				t.Skip("CPU lacks AVX2")
-			}
-			forceDispatch(t, &hasAVX2, mode.avx2)
+			forceDispatchMode(t, mode)
 			vector, _ := testVectorsF32()
-			normaliseF32(vector)
+			require.InDelta(t, scalarDotF32(vector, vector), normaliseF32(vector), 1e-3)
 			var magnitude float64
 			for _, value := range vector {
 				magnitude += float64(value) * float64(value)

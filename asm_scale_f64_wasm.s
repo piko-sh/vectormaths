@@ -34,11 +34,11 @@ TEXT ·scaleF64Kern(SB), NOSPLIT, $0-32
 	F64x2Splat
 	Set V1
 	Block
+		Get R3
+		I64Const $2
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $2
-			I64LtU
-			BrIf $1
 			Get R0
 			I32WrapI64
 			Get R0
@@ -55,15 +55,18 @@ TEXT ·scaleF64Kern(SB), NOSPLIT, $0-32
 			I64Const $2
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $2
+			I64GeU
+			BrIf $0
 		End
 	End
 	Block
+		Get R3
+		I64Const $1
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $1
-			I64LtU
-			BrIf $1
 			Get R0
 			I32WrapI64
 			Get R0
@@ -80,7 +83,10 @@ TEXT ·scaleF64Kern(SB), NOSPLIT, $0-32
 			I64Const $1
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $1
+			I64GeU
+			BrIf $0
 		End
 	End
 	RET

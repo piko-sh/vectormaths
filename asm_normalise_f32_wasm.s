@@ -22,8 +22,8 @@
 
 #include "textflag.h"
 
-// normaliseF32 scales an f32 vector to unit length using wasm SIMD128.
-TEXT ·normaliseF32(SB), NOSPLIT, $0-24
+// normaliseF32 scales normal-range v to unit length and returns its sum of squares.
+TEXT ·normaliseF32(SB), NOSPLIT, $0-28
 	I64Load v_base+0(FP)
 	Set R4
 	I64Load v_len+8(FP)
@@ -36,11 +36,11 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 	F32x4Splat
 	Set V0
 	Block
+		Get R3
+		I64Const $4
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $4
-			I64LtU
-			BrIf $1
 			Get V0
 			Get R0
 			I32WrapI64
@@ -59,7 +59,10 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 			I64Const $4
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $4
+			I64GeU
+			BrIf $0
 		End
 	End
 	Get V0
@@ -75,11 +78,11 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 	F32Add
 	Set F0
 	Block
+		Get R3
+		I64Const $1
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $1
-			I64LtU
-			BrIf $1
 			Get F0
 			Get R0
 			I32WrapI64
@@ -98,12 +101,22 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 			I64Const $1
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $1
+			I64GeU
+			BrIf $0
 		End
 	End
+	Get SP
 	Get F0
-	F32Const $(0.0)
-	F32Ne
+	F32Store ret+24(FP)
+	Get F0
+	F32Const $(1.1754943508222875e-38)
+	F32Ge
+	Get F0
+	F32Const $(3.4028234663852886e+38)
+	F32Le
+	I32And
 	If
 		F64Const $(1.0)
 		Get F0
@@ -120,11 +133,11 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 		Get R5
 		Set R3
 		Block
+			Get R3
+			I64Const $4
+			I64LtU
+			BrIf $0
 			Loop
-				Get R3
-				I64Const $4
-				I64LtU
-				BrIf $1
 				Get R0
 				I32WrapI64
 				Get R0
@@ -141,15 +154,18 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 				I64Const $4
 				I64Sub
 				Set R3
-				Br $0
+				Get R3
+				I64Const $4
+				I64GeU
+				BrIf $0
 			End
 		End
 		Block
+			Get R3
+			I64Const $1
+			I64LtU
+			BrIf $0
 			Loop
-				Get R3
-				I64Const $1
-				I64LtU
-				BrIf $1
 				Get R0
 				I32WrapI64
 				Get R0
@@ -166,7 +182,10 @@ TEXT ·normaliseF32(SB), NOSPLIT, $0-24
 				I64Const $1
 				I64Sub
 				Set R3
-				Br $0
+				Get R3
+				I64Const $1
+				I64GeU
+				BrIf $0
 			End
 		End
 	End

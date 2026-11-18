@@ -31,6 +31,7 @@ import (
 
 	vmasm "piko.sh/vectormaths/asm"
 	vmwasm "piko.sh/vectormaths/asm/asmgen_arch_wasm"
+	"piko.sh/vectormaths/asm/kernel"
 	"piko.sh/vectormaths/asm/simdvariant"
 )
 
@@ -39,7 +40,6 @@ var (
 		"dotF32":          (*vmwasm.VectormathsWASMArch).EmitDotProduct,
 		"euclidSqF32Kern": (*vmwasm.VectormathsWASMArch).EmitEuclideanDistanceSquared,
 		"normaliseF32":    (*vmwasm.VectormathsWASMArch).EmitNormalise,
-		"sumF64Kern":      (*vmwasm.VectormathsWASMArch).EmitSum,
 		"addF64Kern":      (*vmwasm.VectormathsWASMArch).EmitAdd,
 		"dotF64Kern":      (*vmwasm.VectormathsWASMArch).EmitDotF64,
 		"scaleF64Kern":    (*vmwasm.VectormathsWASMArch).EmitScaleF64,
@@ -85,7 +85,7 @@ func TestTheWasmKernelsMatchTheCommittedAssembly(t *testing.T) {
 	architectures := []vmasm.VectormathsArchitecturePort{vmwasm.New()}
 	require.NoError(t, asmgen.GenerateFiles(writer, architectures, vmasm.FileGroups(), nil, nil))
 	paths := writer.Paths()
-	require.Len(t, paths, len(emitters))
+	require.Len(t, paths, len(emitters)+len(vmasm.KernelFamilies()))
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
@@ -94,6 +94,49 @@ func TestTheWasmKernelsMatchTheCommittedAssembly(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, afterBuildLine(string(committed)), afterBuildLine(string(generated)))
 			assert.Contains(t, string(generated), "//go:build !safe && js && !nosimd && wasm\n")
+		})
+	}
+}
+
+func TestParametricKernelsValidate(t *testing.T) {
+	t.Parallel()
+
+	arch := vmwasm.New()
+	emitted := 0
+	for _, spec := range kernel.Catalogue() {
+		if !arch.SupportsKernel(spec, simdvariant.SIMD128) {
+			continue
+		}
+		emitted++
+		emitter := asmgen.NewEmitter()
+		arch.EmitKernel(emitter, spec, simdvariant.SIMD128)
+		require.NoError(t, emitter.Err(), spec.Name())
+		require.NoError(t, arch.ValidateHandler(spec.Name(), emitter.String()), spec.Name())
+		assert.True(t, strings.HasSuffix(emitter.String(), "\tRET\n"), spec.Name())
+	}
+	assert.Greater(t, emitted, 300)
+}
+
+func TestParametricKernelsRejectOtherVariants(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name    string
+		spec    kernel.Spec
+		variant simdvariant.Variant
+	}{
+		{name: "AVX2 add", spec: kernel.Spec{Shape: kernel.Binary, Op: kernel.OpAdd, Lane: kernel.I32, From: kernel.I32}, variant: simdvariant.AVX2},
+		{name: "byte multiply has no SIMD128 form", spec: kernel.Spec{Shape: kernel.Binary, Op: kernel.OpMul, Lane: kernel.I8, From: kernel.I8}, variant: simdvariant.SIMD128},
+		{name: "integer square root", spec: kernel.Spec{Shape: kernel.Unary, Op: kernel.OpSqrt, Lane: kernel.I32, From: kernel.I32}, variant: simdvariant.SIMD128},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			arch := vmwasm.New()
+			assert.False(t, arch.SupportsKernel(testCase.spec, testCase.variant))
+			emitter := asmgen.NewEmitter()
+			arch.EmitKernel(emitter, testCase.spec, testCase.variant)
+			require.ErrorIs(t, emitter.Err(), simdvariant.ErrUnknownVariant)
 		})
 	}
 }

@@ -20,27 +20,13 @@
 
 package vectormaths
 
-// dotF64Kern computes the dot product of two equal-length []float64 slices on arm64 using
-// NEON. 8-way unrolled across V0/V4-V10 (2 doubles per accumulator, 16 doubles per
-// iteration) using FMLA.2D to break the accumulator dependency chain.
+// dotF64Kern computes the dot product of equal-length float64 slices using NEON and fused
+// multiply-add.
 //
 // Takes a ([]float64) which is the first input vector.
-// Takes b ([]float64) which is the second input vector (caller guarantees equal length).
+// Takes b ([]float64) which is the second vector, with the same length as a.
 //
-// Returns the scalar dot product sum(a[i]*b[i]).
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 //
 //go:noescape
 func dotF64Kern(a, b []float64) float64
-
-// DotF64 computes the dot product of two float64 slices.
-//
-// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
-//
-// Takes a ([]float64) which is the first operand slice.
-// Takes b ([]float64) which is the second operand slice.
-//
-// Returns float64 which is the dot product sum(a[i]*b[i]).
-func DotF64(a, b []float64) float64 {
-	requireEqualLengths("DotF64", len(a), len(b))
-	return dotF64Kern(a, b)
-}

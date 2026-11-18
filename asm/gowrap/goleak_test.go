@@ -16,20 +16,14 @@
 // oppression. We built this to empower people, not to enable those who would
 // strip others of their rights and dignity.
 
-//go:build safe || (js && wasm && nosimd)
+package gowrap
 
-package vectormaths
+import (
+	"testing"
 
-// SumF64 reduces a []float64 to its sum. Pure Go fallback selected by the safe build tag
-// or the js+wasm build.
-//
-// Takes a ([]float64) which is the operand slice.
-//
-// Returns sum(a[i]).
-func SumF64(a []float64) float64 {
-	sum := 0.0
-	for _, v := range a {
-		sum += v
-	}
-	return sum
+	"go.uber.org/goleak"
+)
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
 }

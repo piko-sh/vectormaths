@@ -27,8 +27,8 @@ import (
 // addF64Handlers returns the handler definitions for the float64 pointwise add SIMD
 // functions across all supported architectures.
 //
-// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing SSE, AVX2,
-// and NEON variants.
+// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing all
+// supported variants.
 func addF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return []asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		handlerAddF64SSE(),
@@ -46,7 +46,7 @@ func addF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerAddF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "addF64SSE",
-		Comment:       "addF64SSE computes dst[i] = a[i] + b[i] for f64 vectors using 2-way SSE2 unrolling.",
+		Comment:       "addF64SSE computes dst[i] = a[i] + b[i] for f64 vectors using SSE2.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-72", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -63,7 +63,7 @@ func handlerAddF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerAddF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "addF64AVX2",
-		Comment:       "addF64AVX2 computes dst[i] = a[i] + b[i] for f64 vectors using 4-way AVX2 unrolling.",
+		Comment:       "addF64AVX2 computes dst[i] = a[i] + b[i] for f64 vectors using AVX2.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-72", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -80,7 +80,7 @@ func handlerAddF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerAddF64NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "addF64NEON",
-		Comment:       "addF64NEON computes dst[i] = a[i] + b[i] for f64 vectors using 4-way NEON unrolling.",
+		Comment:       "addF64NEON computes dst[i] = a[i] + b[i] for f64 vectors using NEON.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-72", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {

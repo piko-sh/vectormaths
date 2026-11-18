@@ -16,29 +16,14 @@
 // oppression. We built this to empower people, not to enable those who would
 // strip others of their rights and dignity.
 
-//go:build !safe && !(js && wasm) && amd64
+//go:build js && wasm
 
 package vectormaths
 
 import (
-	"testing"
-
-	"github.com/stretchr/testify/assert"
+	"go.uber.org/goleak"
 )
 
-func TestSumF64DispatchesEveryPath(t *testing.T) {
-	a, _ := testVectorsF64()
-	var expected float64
-	for _, value := range a {
-		expected += value
-	}
-	for _, mode := range dispatchModes {
-		t.Run(mode.name, func(t *testing.T) {
-			if !mode.supported {
-				t.Skip("CPU lacks AVX2")
-			}
-			forceDispatch(t, &hasAVX2F64, mode.avx2)
-			assert.InDelta(t, expected, SumF64(a), 1e-9)
-		})
-	}
+func platformLeakOptions() []goleak.Option {
+	return []goleak.Option{goleak.IgnoreAnyFunction("runtime.handleEvent")}
 }

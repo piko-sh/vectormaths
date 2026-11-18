@@ -27,22 +27,27 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/cpu"
 )
 
 func TestEuclidSqF32KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		function func(a, b []float32) float32
-		name     string
+		function  func(a, b []float32) float32
+		name      string
+		supported bool
 	}{
-		{function: euclidSqF32SSE, name: "SSE"},
-		{function: euclidSqF32AVX2, name: "AVX2"},
+		{function: euclidSqF32SSE, name: "SSE", supported: true},
+		{function: euclidSqF32AVX2FMA, name: "AVX2+FMA", supported: cpu.X86.HasAVX2 && cpu.X86.HasFMA},
 	}
 
 	for _, kernel := range kernels {
 		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
+			if !kernel.supported {
+				t.Skip("the CPU lacks the kernel's instruction set")
+			}
 			for _, length := range euclidSqUnrolledBoundaryDims {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
 					t.Parallel()

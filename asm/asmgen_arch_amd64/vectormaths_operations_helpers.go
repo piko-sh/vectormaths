@@ -239,215 +239,6 @@ func addF64AVX2Return(e *asmgen.Emitter) {
 	e.Instruction(asmamd64.OperationReturn)
 }
 
-// sumF64SSEPrologue emits the argument-load, accumulator zeroing, and unroll-width guard
-// for the SSE float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accumulators ([]string) which names the XMM registers zeroed as packed
-// accumulators.
-// Takes unrollWidth (int) which is the float64 elements processed per main-loop
-// iteration.
-// Takes narrowerTailFullLabel (string) which is the label jumped to when input is short.
-func sumF64SSEPrologue(e *asmgen.Emitter, accumulators []string, unrollWidth int, narrowerTailFullLabel string) {
-	inst(e, asmamd64.OperationMove64Bits, "a_base+0(FP), SI")
-	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
-	e.Blank()
-	for _, accumulator := range accumulators {
-		inst(e, asmamd64.OperationXorPackedDoubles, fmt.Sprintf("%s, %s", accumulator, accumulator))
-	}
-	inst(e, asmamd64.OperationXorPackedDoubles, "X3, X3")
-	e.Blank()
-	inst(e, asmamd64.OperationCompare64Bits, fmt.Sprintf("CX, $%d", unrollWidth))
-	inst(e, asmamd64.OperationJumpIfLessSigned, narrowerTailFullLabel)
-}
-
-// sumF64SSEAccumBody emits one slot of the SSE float64 sum main loop.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accumulator (string) which is the XMM accumulator register this slot adds into.
-// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
-func sumF64SSEAccumBody(e *asmgen.Emitter, accumulator string, offset int) {
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), X1", offset))
-	inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("X1, %s", accumulator))
-}
-
-// sumF64SSELoopFooter emits the pointer-advance, counter decrement, and back branch for
-// the SSE float64 sum main loop.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes byteStride (int) which is the bytes per unrolled iteration.
-func sumF64SSELoopFooter(e *asmgen.Emitter, byteStride int) {
-	unrollWidth := byteStride / 8
-	inst(e, asmamd64.OperationAdd64Bits, fmt.Sprintf("$%d, SI", byteStride))
-	inst(e, asmamd64.OperationSubtract64Bits, fmt.Sprintf("$%d, CX", unrollWidth))
-	inst(e, asmamd64.OperationCompare64Bits, fmt.Sprintf("CX, $%d", unrollWidth))
-	inst(e, asmamd64.OperationJumpIfGreaterOrEqualSigned, fmt.Sprintf("sumf64sse_loop%d", unrollWidth))
-}
-
-// sumF64SSEFold collapses accumulators[1:] into accumulators[0] for the SSE float64 sum
-// kernel using ADDPD.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accumulators ([]string) which lists the ordered XMM accumulators.
-func sumF64SSEFold(e *asmgen.Emitter, accumulators []string) {
-	for _, accumulator := range accumulators[1:] {
-		inst(e, asmamd64.OperationAddPackedDoubles, fmt.Sprintf("%s, %s", accumulator, accumulators[0]))
-	}
-}
-
-// sumF64SSENarrowerLoop emits the 2-wide narrower tail for the SSE float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func sumF64SSENarrowerLoop(e *asmgen.Emitter) {
-	e.Label("sumf64sse_tail2")
-	inst(e, asmamd64.OperationCompare64Bits, "CX, $2")
-	inst(e, asmamd64.OperationJumpIfLessSigned, "sumf64sse_tail")
-	e.Blank()
-	e.Label("sumf64sse_loop2")
-	inst(e, asmamd64.OperationMoveUnalignedPackedDoubles, "(SI), X1")
-	inst(e, asmamd64.OperationAddPackedDoubles, "X1, X0")
-	inst(e, asmamd64.OperationAdd64Bits, "$16, SI")
-	inst(e, asmamd64.OperationSubtract64Bits, "$2, CX")
-	inst(e, asmamd64.OperationCompare64Bits, "CX, $2")
-	inst(e, asmamd64.OperationJumpIfGreaterOrEqualSigned, "sumf64sse_loop2")
-	e.Blank()
-}
-
-// sumF64SSEScalarTail emits the scalar drain for the SSE float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func sumF64SSEScalarTail(e *asmgen.Emitter) {
-	e.Label("sumf64sse_tail")
-	inst(e, asmamd64.OperationTest64Bits, "CX, CX")
-	inst(e, asmamd64.OperationJumpIfZero, "sumf64sse_reduce")
-	e.Blank()
-	e.Label("sumf64sse_tail_loop")
-	inst(e, asmamd64.OperationMoveScalarDouble, "(SI), X1")
-	inst(e, asmamd64.OperationAddScalarDouble, "X1, X3")
-	inst(e, asmamd64.OperationAdd64Bits, "$8, SI")
-	inst(e, asmamd64.OperationDecrement64Bits, "CX")
-	inst(e, asmamd64.OperationJumpIfNotZero, "sumf64sse_tail_loop")
-	e.Blank()
-}
-
-// sumF64SSEReduceAndReturn emits the horizontal reduce, scalar tail merge, return-slot
-// store, and final RET for the SSE float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes v (*amd64VectormathsOps) which provides the SSE horizontal reduce helper.
-func sumF64SSEReduceAndReturn(e *asmgen.Emitter, v *amd64VectormathsOps) {
-	e.Label("sumf64sse_reduce")
-	v.emitSSEDoubleHorizontalReduce(e)
-	inst(e, asmamd64.OperationAddScalarDouble, "X3, X0")
-	inst(e, asmamd64.OperationMoveScalarDouble, "X0, ret+24(FP)")
-	e.Instruction(asmamd64.OperationReturn)
-}
-
-// sumF64AVX2Prologue emits the argument-load, accumulator zeroing, and unroll-width guard
-// for the AVX2 float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accumulators ([]string) which names the YMM registers zeroed as packed
-// accumulators.
-// Takes unrollWidth (int) which is the float64 elements processed per main-loop
-// iteration.
-// Takes narrowerTailFullLabel (string) which is the label jumped to when input is short.
-func sumF64AVX2Prologue(e *asmgen.Emitter, accumulators []string, unrollWidth int, narrowerTailFullLabel string) {
-	inst(e, asmamd64.OperationMove64Bits, "a_base+0(FP), SI")
-	inst(e, asmamd64.OperationMove64Bits, "a_len+8(FP), CX")
-	e.Blank()
-	for _, accumulator := range accumulators {
-		inst(e, asmamd64.OperationVexXorPackedDoubles, fmt.Sprintf("%s, %s, %s", accumulator, accumulator, accumulator))
-	}
-	inst(e, asmamd64.OperationVexXorPackedDoubles, "X3, X3, X3")
-	e.Blank()
-	inst(e, asmamd64.OperationCompare64Bits, fmt.Sprintf("CX, $%d", unrollWidth))
-	inst(e, asmamd64.OperationJumpIfLessSigned, narrowerTailFullLabel)
-}
-
-// sumF64AVX2AccumBody emits one slot of the AVX2 float64 sum main loop.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accumulator (string) which is the YMM accumulator register this slot adds into.
-// Takes offset (int) which is the slot's byte offset in the unrolled iteration.
-func sumF64AVX2AccumBody(e *asmgen.Emitter, accumulator string, offset int) {
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, fmt.Sprintf("%d(SI), Y1", offset))
-	inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("Y1, %s, %s", accumulator, accumulator))
-}
-
-// sumF64AVX2LoopFooter emits the pointer-advance, counter decrement, and back branch for
-// the AVX2 float64 sum main loop.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes byteStride (int) which is the bytes per unrolled iteration.
-func sumF64AVX2LoopFooter(e *asmgen.Emitter, byteStride int) {
-	unrollWidth := byteStride / 8
-	inst(e, asmamd64.OperationAdd64Bits, fmt.Sprintf("$%d, SI", byteStride))
-	inst(e, asmamd64.OperationSubtract64Bits, fmt.Sprintf("$%d, CX", unrollWidth))
-	inst(e, asmamd64.OperationCompare64Bits, fmt.Sprintf("CX, $%d", unrollWidth))
-	inst(e, asmamd64.OperationJumpIfGreaterOrEqualSigned, fmt.Sprintf("sumf64avx_loop%d", unrollWidth))
-}
-
-// sumF64AVX2Fold collapses accumulators[1:] into accumulators[0] for the AVX2 float64 sum
-// kernel using VADDPD.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes accumulators ([]string) which lists the ordered YMM accumulators.
-func sumF64AVX2Fold(e *asmgen.Emitter, accumulators []string) {
-	for _, accumulator := range accumulators[1:] {
-		inst(e, asmamd64.OperationVexAddPackedDoubles, fmt.Sprintf("%s, %s, %s", accumulator, accumulators[0], accumulators[0]))
-	}
-}
-
-// sumF64AVX2NarrowerLoop emits the 4-wide narrower tail for the AVX2 float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func sumF64AVX2NarrowerLoop(e *asmgen.Emitter) {
-	e.Label("sumf64avx_tail4")
-	inst(e, asmamd64.OperationCompare64Bits, "CX, $4")
-	inst(e, asmamd64.OperationJumpIfLessSigned, "sumf64avx_tail")
-	e.Blank()
-	e.Label("sumf64avx_loop4")
-	inst(e, asmamd64.OperationVexMoveUnalignedPackedDoubles, "(SI), Y1")
-	inst(e, asmamd64.OperationVexAddPackedDoubles, "Y1, Y0, Y0")
-	inst(e, asmamd64.OperationAdd64Bits, "$32, SI")
-	inst(e, asmamd64.OperationSubtract64Bits, "$4, CX")
-	inst(e, asmamd64.OperationCompare64Bits, "CX, $4")
-	inst(e, asmamd64.OperationJumpIfGreaterOrEqualSigned, "sumf64avx_loop4")
-	e.Blank()
-}
-
-// sumF64AVX2ScalarTail emits the scalar drain for the AVX2 float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-func sumF64AVX2ScalarTail(e *asmgen.Emitter) {
-	e.Label("sumf64avx_tail")
-	inst(e, asmamd64.OperationTest64Bits, "CX, CX")
-	inst(e, asmamd64.OperationJumpIfZero, "sumf64avx_reduce")
-	e.Blank()
-	e.Label("sumf64avx_tail_loop")
-	inst(e, asmamd64.OperationVexMoveScalarDouble, "(SI), X1")
-	inst(e, asmamd64.OperationVexAddScalarDouble, "X1, X3, X3")
-	inst(e, asmamd64.OperationAdd64Bits, "$8, SI")
-	inst(e, asmamd64.OperationDecrement64Bits, "CX")
-	inst(e, asmamd64.OperationJumpIfNotZero, "sumf64avx_tail_loop")
-	e.Blank()
-}
-
-// sumF64AVX2ReduceAndReturn emits the horizontal reduce, scalar tail merge, VZEROUPPER,
-// return-slot store, and final RET for the AVX2 float64 sum kernel.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes v (*amd64VectormathsOps) which provides the AVX2 horizontal reduce helper.
-func sumF64AVX2ReduceAndReturn(e *asmgen.Emitter, v *amd64VectormathsOps) {
-	e.Label("sumf64avx_reduce")
-	v.emitAVX2DoubleHorizontalReduce(e)
-	inst(e, asmamd64.OperationVexAddScalarDouble, "X3, X0, X0")
-	e.Instruction(asmamd64.OperationVexZeroUpper)
-	inst(e, asmamd64.OperationMoveScalarDouble, "X0, ret+24(FP)")
-	e.Instruction(asmamd64.OperationReturn)
-}
-
 // dotProductSSEPrologue emits the prologue for the SSE dot product kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
@@ -1146,9 +937,9 @@ func dotF64AVX2ReduceAndReturn(e *asmgen.Emitter, v *amd64VectormathsOps) {
 	e.Instruction(asmamd64.OperationReturn)
 }
 
-// scaleF64SSEPrologue emits the prologue for the SSE in-place float64 scale kernel:
-// argument loads, broadcast of the scalar coefficient to both lanes of X7, and the
-// unroll-width guard.
+// scaleF64SSEPrologue emits the SSE scale prologue.
+//
+// It broadcasts k into X7 and emits the unroll-width guard.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 // Takes unrollWidth (int) which is the float64 elements processed per main-loop
@@ -1235,8 +1026,9 @@ func scaleF64SSEReturn(e *asmgen.Emitter) {
 	e.Instruction(asmamd64.OperationReturn)
 }
 
-// scaleF64AVX2Prologue emits the prologue for the AVX2 in-place float64 scale kernel:
-// argument loads, VBROADCASTSD of k to all four lanes of Y7, and the unroll-width guard.
+// scaleF64AVX2Prologue emits the AVX2 scale prologue.
+//
+// It broadcasts k into Y7 and emits the unroll-width guard.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 // Takes unrollWidth (int) which is the float64 elements processed per main-loop
@@ -1296,9 +1088,9 @@ func scaleF64AVX2Tail4(e *asmgen.Emitter) {
 	e.Blank()
 }
 
-// scaleF64AVX2Tail2 emits the 2-wide SSE straight-line tail (no loop) for the AVX2
-// in-place float64 scale kernel. The low half of Y7 already holds k in both lanes after
-// VBROADCASTSD, so MULPD with X7 is well-defined.
+// scaleF64AVX2Tail2 emits the two-element SSE tail of the AVX2 scale kernel.
+//
+// X7 must hold k in both lanes.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func scaleF64AVX2Tail2(e *asmgen.Emitter) {

@@ -22,6 +22,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -168,5 +169,56 @@ func TestRunReportsFailures(t *testing.T) {
 	t.Run("unknown flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		assert.Equal(t, exitUsage, run([]string{"-unknown"}, &stdout, &stderr))
+	})
+}
+
+func TestOrphanedGeneratedFiles(t *testing.T) {
+	writeFiles := func(t *testing.T) string {
+		t.Helper()
+		root := t.TempDir()
+		writeModule(t, root, testGoMod)
+		require.NoError(t, os.WriteFile(filepath.Join(root, "asm_stale_amd64.s"), append(slices.Clone(generatedMarker), "\n\nTEXT x\n"...), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(root, "notes.go"), []byte("package notes\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(root, "empty.txt"), nil, 0o600))
+		return root
+	}
+
+	t.Run("validation reports them", func(t *testing.T) {
+		root := writeFiles(t)
+		t.Chdir(root)
+		var stdout, stderr bytes.Buffer
+		assert.Equal(t, exitFailure, run([]string{"-validate"}, &stdout, &stderr))
+		assert.Contains(t, stderr.String(), "orphaned generated file asm_stale_amd64.s")
+		assert.Contains(t, stderr.String(), errOrphans.Error())
+		assert.NotContains(t, stderr.String(), "orphaned generated file notes.go")
+	})
+
+	t.Run("generation removes them and keeps other files", func(t *testing.T) {
+		root := writeFiles(t)
+		t.Chdir(root)
+		var stdout, stderr bytes.Buffer
+		require.Equal(t, exitSuccess, run(nil, &stdout, &stderr), stderr.String())
+		assert.Contains(t, stdout.String(), "removed orphaned generated file asm_stale_amd64.s")
+		assert.NoFileExists(t, filepath.Join(root, "asm_stale_amd64.s"))
+		assert.FileExists(t, filepath.Join(root, "notes.go"))
+		assert.FileExists(t, filepath.Join(root, "empty.txt"))
+
+		stdout.Reset()
+		stderr.Reset()
+		assert.Equal(t, exitSuccess, run([]string{"-validate"}, &stdout, &stderr), stderr.String())
+	})
+
+	t.Run("an unreadable entry is reported", func(t *testing.T) {
+		root := t.TempDir()
+		writeModule(t, root, testGoMod)
+		require.NoError(t, os.WriteFile(filepath.Join(root, "locked.s"), []byte("x"), 0o000))
+		directory, err := os.OpenRoot(root)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, directory.Close()) })
+		if os.Geteuid() == 0 {
+			t.Skip("root can read any file")
+		}
+		_, err = findOrphans(directory)
+		require.Error(t, err)
 	})
 }

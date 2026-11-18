@@ -27,22 +27,9 @@ package vectormaths
 // before an odd final product.
 //
 // Takes a ([]float64) which is the first input vector.
-// Takes b ([]float64) which is the second input vector (caller guarantees equal length).
+// Takes b ([]float64) which is the second vector, with the same length as a.
 //
-// Returns the scalar dot product sum(a[i]*b[i]).
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 //
 //go:noescape
 func dotF64Kern(a, b []float64) float64
-
-// DotF64 computes the dot product of two float64 slices.
-//
-// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
-//
-// Takes a ([]float64) which is the first operand slice.
-// Takes b ([]float64) which is the second operand slice.
-//
-// Returns float64 which is the dot product sum(a[i]*b[i]).
-func DotF64(a, b []float64) float64 {
-	requireEqualLengths("DotF64", len(a), len(b))
-	return dotF64Kern(a, b)
-}

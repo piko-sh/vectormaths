@@ -50,9 +50,17 @@ var (
 
 // FileGroups returns all FileGroup definitions for the vectormaths SIMD functions.
 //
-// Returns []asmgen.FileGroup[VectormathsArchitecturePort] containing the dot product,
-// squared Euclidean distance, and normalise file groups.
+// Returns []asmgen.FileGroup[VectormathsArchitecturePort] containing the hand-written
+// float kernels followed by one group per parametric kernel family.
 func FileGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
+	return append(fixedGroups(), parametricGroups()...)
+}
+
+// fixedGroups returns the hand-written float kernel file groups.
+//
+// Returns []asmgen.FileGroup[VectormathsArchitecturePort] containing the dot product,
+// squared Euclidean distance, normalise, float64 dot product, add and scale file groups.
+func fixedGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
 	return []asmgen.FileGroup[VectormathsArchitecturePort]{
 		{
 			BaseName:            "asm_dot_f32",
@@ -77,14 +85,6 @@ func FileGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
 			ArchBuildConstraint: wasmConstraints,
 			Includes:            vectormathsIncludes,
 			Handlers:            normaliseHandlers(),
-		},
-		{
-			BaseName:            "asm_sum_f64",
-			OutputDir:           vectormathsOutputDir,
-			BuildConstraint:     vectormathsBuildConstraint,
-			ArchBuildConstraint: wasmConstraints,
-			Includes:            vectormathsIncludes,
-			Handlers:            sumF64Handlers(),
 		},
 		{
 			BaseName:            "asm_add_f64",

@@ -27,8 +27,8 @@ import (
 // normaliseHandlers returns the handler definitions for the SIMD vector normalisation
 // functions.
 //
-// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing SSE, AVX2,
-// and NEON variants.
+// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing all
+// supported variants.
 func normaliseHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return []asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		handlerNormaliseF32SSE(),
@@ -42,13 +42,13 @@ func normaliseHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort]
 // normalisation function.
 //
 // Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting amd64 with a
-// $0-24 NOSPLIT frame.
+// $0-28 NOSPLIT frame.
 func handlerNormaliseF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "normaliseF32SSE",
-		Comment:       "normaliseF32SSE rescales f32 vector in place so the L2 norm is 1 using SSE.",
+		Comment:       "normaliseF32SSE scales normal-range v to unit length and returns its sum of squares.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
-		FrameSize:     "$0-24", Flags: "NOSPLIT",
+		FrameSize:     "$0-28", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
 			architecture.EmitNormalise(emitter, simdvariant.SSE)
 		},
@@ -59,13 +59,13 @@ func handlerNormaliseF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePo
 // normalisation function.
 //
 // Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting amd64 with a
-// $0-24 NOSPLIT frame.
+// $0-28 NOSPLIT frame.
 func handlerNormaliseF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "normaliseF32AVX2",
-		Comment:       "normaliseF32AVX2 rescales f32 vector in place so the L2 norm is 1 using AVX2.",
+		Comment:       "normaliseF32AVX2 scales normal-range v to unit length and returns its sum of squares.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
-		FrameSize:     "$0-24", Flags: "NOSPLIT",
+		FrameSize:     "$0-28", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
 			architecture.EmitNormalise(emitter, simdvariant.AVX2)
 		},
@@ -76,13 +76,13 @@ func handlerNormaliseF32AVX2() asmgen.HandlerDefinition[VectormathsArchitectureP
 // normalisation function.
 //
 // Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting arm64 with a
-// $0-24 NOSPLIT frame.
+// $0-28 NOSPLIT frame.
 func handlerNormaliseF32NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "normaliseF32",
-		Comment:       "normaliseF32 rescales f32 vector in place so the L2 norm is 1 using NEON.",
+		Comment:       "normaliseF32 scales normal-range v to unit length and returns its sum of squares.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
-		FrameSize:     "$0-24", Flags: "NOSPLIT",
+		FrameSize:     "$0-28", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
 			architecture.EmitNormalise(emitter, simdvariant.NEON)
 		},

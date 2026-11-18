@@ -20,8 +20,7 @@
 
 package vectormaths
 
-// dotF32 computes the dot product of two float32 slices. Pure Go fallback for
-// architectures without SIMD (neither amd64 nor arm64).
+// dotF32 computes the dot product of equal-length float32 slices in Go.
 //
 // Takes a ([]float32) which is the first vector.
 // Takes b ([]float32) which is the second vector.

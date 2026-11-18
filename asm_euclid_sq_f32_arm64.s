@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// euclidSqF32Kern computes sum((a[i]-b[i])^2) for f32 vectors using 8-way NEON unrolling.
+// euclidSqF32Kern computes sum((a[i]-b[i])^2) for f32 vectors using NEON.
 TEXT ·euclidSqF32Kern(SB), NOSPLIT, $0-52
 	MOVD a_base+0(FP), R0
 	MOVD a_len+8(FP), R2
@@ -44,56 +44,56 @@ TEXT ·euclidSqF32Kern(SB), NOSPLIT, $0-52
 euclid_loop32:
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V0.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V4.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V5.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V6.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V7.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V8.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V9.S4
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V10.S4
 
 	ADD  $16, R0
@@ -102,13 +102,13 @@ euclid_loop32:
 	CMP  $32, R2
 	BGE  euclid_loop32
 
-	WORD $0x4E24D400
-	WORD $0x4E25D400
-	WORD $0x4E26D400
-	WORD $0x4E27D400
-	WORD $0x4E28D400
-	WORD $0x4E29D400
-	WORD $0x4E2AD400
+	VFADD V4.S4, V0.S4, V0.S4
+	VFADD V5.S4, V0.S4, V0.S4
+	VFADD V6.S4, V0.S4, V0.S4
+	VFADD V7.S4, V0.S4, V0.S4
+	VFADD V8.S4, V0.S4, V0.S4
+	VFADD V9.S4, V0.S4, V0.S4
+	VFADD V10.S4, V0.S4, V0.S4
 
 euclid_tail4:
 	CMP $4, R2
@@ -117,7 +117,7 @@ euclid_tail4:
 euclid_loop4:
 	VLD1 (R0), [V1.S4]
 	VLD1 (R1), [V2.S4]
-	WORD $0x4EA2D421
+	VFSUB V2.S4, V1.S4, V1.S4
 	VFMLA V1.S4, V1.S4, V0.S4
 	ADD $16, R0
 	ADD $16, R1
@@ -139,8 +139,8 @@ euclid_tail_loop:
 	CBNZ R2, euclid_tail_loop
 
 euclid_reduce:
-	WORD $0x6E20D400
-	WORD $0x6E20D400
+	VFADDP V0.S4, V0.S4, V0.S4
+	VFADDP V0.S4, V0.S4, V0.S4
 
 	FADDS F3, F0, F0
 

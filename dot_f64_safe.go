@@ -20,16 +20,13 @@
 
 package vectormaths
 
-// DotF64 computes the dot product of two float64 slices.
+// dotF64Kern computes the dot product of equal-length float64 slices in Go.
 //
-// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
-//
-// Takes a ([]float64) which is the first operand slice.
-// Takes b ([]float64) which is the second operand slice.
+// Takes a ([]float64) which is the first input vector.
+// Takes b ([]float64) which is the second input vector, as long as a.
 //
 // Returns float64 which is the dot product sum(a[i]*b[i]).
-func DotF64(a, b []float64) float64 {
-	requireEqualLengths("DotF64", len(a), len(b))
+func dotF64Kern(a, b []float64) float64 {
 	sum := 0.0
 	for i := range a {
 		sum += a[i] * b[i]

@@ -20,21 +20,21 @@
 
 package vectormaths
 
-// addF64Kern writes dst[i] = a[i] + b[i] with wasm SIMD128, two doubles per iteration.
-// All three slices must have the same length.
+// addF64Kern writes dst[i] = a[i] + b[i] using wasm SIMD128.
 //
 // Takes dst ([]float64) which is the destination, mutated in place.
-// Takes a ([]float64) which is the first operand slice.
-// Takes b ([]float64) which is the second operand slice.
+// Takes a ([]float64) which has the same length as dst.
+// Takes b ([]float64) which has the same length as dst.
 //
 //go:noescape
 func addF64Kern(dst, a, b []float64)
 
 // AddF64 writes dst[i] = a[i] + b[i] for every element.
 //
-// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
+// A length mismatch causes a panic with an error wrapping ErrLengthMismatch.
 //
-// Takes dst ([]float64) which is the destination slice.
+// Takes dst ([]float64) which receives the result. It may be a or b, but must not
+// partially overlap either.
 // Takes a ([]float64) which is the first operand slice.
 // Takes b ([]float64) which is the second operand slice.
 func AddF64(dst, a, b []float64) {

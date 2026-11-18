@@ -20,7 +20,6 @@ package vectormaths
 
 import (
 	"fmt"
-	"math"
 )
 
 // Valid reports whether m is one of the supported metrics.
@@ -59,18 +58,17 @@ func ComputeSimilarityChecked(a, b []float32, metric Metric) (float32, error) {
 // Takes a ([]float32) which is the first vector to compare.
 // Takes b ([]float32) which is the second vector to compare.
 //
-// Returns float32 which is a value in [-1, 1].
+// Returns float32 which is the similarity in [-1, 1], or NaN.
 // Returns error which wraps ErrLengthMismatch, ErrEmptyVector or ErrZeroMagnitude.
 func CosineSimilarityChecked(a, b []float32) (float32, error) {
 	if err := checkPair("CosineSimilarityChecked", len(a), len(b)); err != nil {
 		return 0, err
 	}
-	normA := dotF32(a, a)
-	normB := dotF32(b, b)
-	if normA == 0 || normB == 0 {
+	similarity, ok := cosine(a, b)
+	if !ok {
 		return 0, fmt.Errorf("%w: CosineSimilarityChecked", ErrZeroMagnitude)
 	}
-	return dotF32(a, b) / float32(math.Sqrt(float64(normA)*float64(normB))), nil
+	return similarity, nil
 }
 
 // EuclideanSimilarityChecked is EuclideanSimilarity that reports invalid input instead of
@@ -79,7 +77,7 @@ func CosineSimilarityChecked(a, b []float32) (float32, error) {
 // Takes a ([]float32) which is the first vector to compare.
 // Takes b ([]float32) which is the second vector to compare.
 //
-// Returns float32 which is a value in (0, 1] where 1 indicates identical vectors.
+// Returns float32 which is the similarity in [0, 1], or NaN.
 // Returns error which wraps ErrLengthMismatch or ErrEmptyVector.
 func EuclideanSimilarityChecked(a, b []float32) (float32, error) {
 	if err := checkPair("EuclideanSimilarityChecked", len(a), len(b)); err != nil {
@@ -99,7 +97,7 @@ func EuclidSqF32Checked(a, b []float32) (float32, error) {
 	if err := checkPair("EuclidSqF32Checked", len(a), len(b)); err != nil {
 		return 0, err
 	}
-	return euclidSqF32Kern(a, b), nil
+	return EuclidSqF32(a, b), nil
 }
 
 // DotProductSimilarityChecked is DotProductSimilarity that reports invalid input instead
@@ -114,7 +112,7 @@ func DotProductSimilarityChecked(a, b []float32) (float32, error) {
 	if err := checkPair("DotProductSimilarityChecked", len(a), len(b)); err != nil {
 		return 0, err
 	}
-	return dotF32(a, b), nil
+	return DotProductSimilarity(a, b), nil
 }
 
 // NormF32Checked is NormF32 that reports an empty vector instead of returning 0.
@@ -130,13 +128,12 @@ func NormF32Checked(v []float32) (float32, error) {
 	return NormF32(v), nil
 }
 
-// DotF64Checked is DotF64 that returns an error instead of panicking when the slices
-// have different lengths. Empty slices are valid and yield 0.
+// DotF64Checked is DotF64 with an error for unequal slice lengths.
 //
 // Takes a ([]float64) which is the first operand slice.
 // Takes b ([]float64) which is the second operand slice.
 //
-// Returns float64 which is the dot product.
+// Returns float64 which is the dot product, or zero for empty slices.
 // Returns error which wraps ErrLengthMismatch when the lengths differ.
 func DotF64Checked(a, b []float64) (float64, error) {
 	if err := checkLengths("DotF64Checked", len(a), len(b)); err != nil {
@@ -145,10 +142,10 @@ func DotF64Checked(a, b []float64) (float64, error) {
 	return DotF64(a, b), nil
 }
 
-// AddF64Checked is AddF64 that returns an error instead of panicking when the slices
-// have different lengths. dst is left untouched on error.
+// AddF64Checked is AddF64 with an error for unequal slice lengths.
 //
-// Takes dst ([]float64) which is the destination slice.
+// Takes dst ([]float64) which receives the result and is unchanged on error. It may be a
+// or b, but must not partially overlap either.
 // Takes a ([]float64) which is the first operand slice.
 // Takes b ([]float64) which is the second operand slice.
 //

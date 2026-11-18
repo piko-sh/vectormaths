@@ -100,7 +100,6 @@ func TestSIMD128KernelsMatchTheirModelsBitForBit(t *testing.T) {
 			b, b32 := fill(length, generate)
 			checks := map[string][2]float64{
 				"DotF64": {sumLanesF64(length, func(lane int) float64 { return float64(a[lane] * b[lane]) }), DotF64(a, b)},
-				"SumF64": {sumLanesF64(length, func(lane int) float64 { return a[lane] }), SumF64(a)},
 				"dotF32": {float64(sumLanesF32(length, func(lane int) float32 { return float32(a32[lane] * b32[lane]) })), float64(dotF32(a32, b32))},
 				"euclidSqF32": {float64(sumLanesF32(length, func(lane int) float32 {
 					difference := a32[lane] - b32[lane]
@@ -129,8 +128,9 @@ func TestSIMD128ElementwiseKernelsMatchGo(t *testing.T) {
 			scaled := append([]float64(nil), a...)
 			ScaleF64(scaled, coefficient)
 			normalised := append([]float32(nil), a32...)
-			normaliseF32(normalised)
-			want := normaliseModel(a32)
+			squares := normaliseF32(normalised)
+			want, wantSum := normaliseModel(a32)
+			assert.Truef(t, sameBits(float64(wantSum), float64(squares)), "normaliseF32 %s length %d: sum %v, want %v", name, length, squares, wantSum)
 			for index := range length {
 				assert.Truef(t, sameBits(a[index]+b[index], sum[index]), "AddF64 %s length %d index %d", name, length, index)
 				assert.Truef(t, sameBits(a[index]*coefficient, scaled[index]), "ScaleF64 %s length %d index %d", name, length, index)
@@ -175,15 +175,15 @@ func TestSIMD128KernelsStayWithinTheirSlices(t *testing.T) {
 	}
 }
 
-func normaliseModel(v []float32) []float32 {
+func normaliseModel(v []float32) ([]float32, float32) {
 	out := append([]float32(nil), v...)
 	sum := sumLanesF32(len(v), func(lane int) float32 { return float32(v[lane] * v[lane]) })
-	if sum == 0 {
-		return out
+	if !inNormalRangeF32(sum) {
+		return out, sum
 	}
 	scale := float32(1.0 / math.Sqrt(float64(sum)))
 	for index := range out {
 		out[index] *= scale
 	}
-	return out
+	return out, sum
 }

@@ -28,6 +28,12 @@ import (
 const (
 	// mnemonicColumnWidth is the standard column width for amd64 Plan 9 assembly mnemonics.
 	mnemonicColumnWidth = 8
+
+	// smallestNormalF32Bits is the bit pattern of the smallest positive normal float32.
+	smallestNormalF32Bits = "$0x00800000"
+
+	// largestF32Bits is the bit pattern of the largest finite float32.
+	largestF32Bits = "$0x7F7FFFFF"
 )
 
 // VectormathsAMD64Arch extends the core AMD64Arch with SIMD vectormaths operations for
@@ -40,7 +46,7 @@ type VectormathsAMD64Arch struct {
 //
 // Returns *VectormathsAMD64Arch ready for use.
 func New() *VectormathsAMD64Arch {
-	return &VectormathsAMD64Arch{}
+	return &VectormathsAMD64Arch{AMD64Arch: core.AMD64Arch{}}
 }
 
 // EmitDotProduct implements VectormathsArchitecturePort.
@@ -68,15 +74,6 @@ func (*VectormathsAMD64Arch) EmitEuclideanDistanceSquared(e *asmgen.Emitter, var
 // records simdvariant.ErrUnknownVariant.
 func (*VectormathsAMD64Arch) EmitNormalise(e *asmgen.Emitter, variant simdvariant.Variant) {
 	(&amd64VectormathsOps{}).EmitNormalise(e, variant)
-}
-
-// EmitSum implements VectormathsArchitecturePort.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
-// records simdvariant.ErrUnknownVariant.
-func (*VectormathsAMD64Arch) EmitSum(e *asmgen.Emitter, variant simdvariant.Variant) {
-	(&amd64VectormathsOps{}).EmitSum(e, variant)
 }
 
 // EmitAdd implements VectormathsArchitecturePort.

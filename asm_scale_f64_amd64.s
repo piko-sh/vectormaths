@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// scaleF64SSE multiplies each f64 element by k in place using 2-way SSE2 unrolling.
+// scaleF64SSE multiplies each f64 element by k in place using SSE2.
 TEXT ·scaleF64SSE(SB), NOSPLIT, $0-32
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX
@@ -71,7 +71,7 @@ scalef64sse_tail_loop:
 scalef64sse_done:
 	RET
 
-// scaleF64AVX2 multiplies each f64 element by k in place using 4-way AVX2 unrolling.
+// scaleF64AVX2 multiplies each f64 element by k in place using AVX2.
 TEXT ·scaleF64AVX2(SB), NOSPLIT, $0-32
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX

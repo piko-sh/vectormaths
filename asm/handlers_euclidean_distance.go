@@ -27,12 +27,12 @@ import (
 // euclideanDistanceHandlers returns the handler definitions for the squared Euclidean
 // distance SIMD functions across all supported architectures.
 //
-// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing SSE, AVX2,
-// and NEON variants.
+// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing all
+// supported variants.
 func euclideanDistanceHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return []asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		handlerEuclidSqF32SSE(),
-		handlerEuclidSqF32AVX2(),
+		handlerEuclidSqF32AVX2FMA(),
 		handlerEuclidSqF32NEON(),
 		handlerEuclidSqF32WASM(),
 	}
@@ -46,7 +46,7 @@ func euclideanDistanceHandlers() []asmgen.HandlerDefinition[VectormathsArchitect
 func handlerEuclidSqF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "euclidSqF32SSE",
-		Comment:       "euclidSqF32SSE computes sum((a[i]-b[i])^2) for f32 vectors using 4-way SSE unrolling.",
+		Comment:       "euclidSqF32SSE computes sum((a[i]-b[i])^2) for f32 vectors using SSE.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -55,15 +55,15 @@ func handlerEuclidSqF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePor
 	}
 }
 
-// handlerEuclidSqF32AVX2 returns the handler definition for the AVX2 squared Euclidean
-// distance function.
+// handlerEuclidSqF32AVX2FMA returns the handler definition for the AVX2 and FMA squared
+// Euclidean distance function.
 //
 // Returns asmgen.HandlerDefinition[VectormathsArchitecturePort] targeting amd64 with a
 // $0-52 NOSPLIT frame.
-func handlerEuclidSqF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
+func handlerEuclidSqF32AVX2FMA() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
-		Name:          "euclidSqF32AVX2",
-		Comment:       "euclidSqF32AVX2 computes sum((a[i]-b[i])^2) for f32 vectors using 8-way AVX2 FMA unrolling.",
+		Name:          "euclidSqF32AVX2FMA",
+		Comment:       "euclidSqF32AVX2FMA computes sum((a[i]-b[i])^2) for f32 vectors using AVX2 FMA.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -80,7 +80,7 @@ func handlerEuclidSqF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePo
 func handlerEuclidSqF32NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "euclidSqF32Kern",
-		Comment:       "euclidSqF32Kern computes sum((a[i]-b[i])^2) for f32 vectors using 8-way NEON unrolling.",
+		Comment:       "euclidSqF32Kern computes sum((a[i]-b[i])^2) for f32 vectors using NEON.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {

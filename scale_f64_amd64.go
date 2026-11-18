@@ -44,7 +44,7 @@ func scaleF64AVX2(a []float64, k float64)
 // Takes a ([]float64) which is mutated in place.
 // Takes k (float64) which is the scalar coefficient.
 func ScaleF64(a []float64, k float64) {
-	if hasAVX2F64 {
+	if hasAVX2 {
 		scaleF64AVX2(a, k)
 		return
 	}

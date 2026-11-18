@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// euclidSqF32SSE computes sum((a[i]-b[i])^2) for f32 vectors using 4-way SSE unrolling.
+// euclidSqF32SSE computes sum((a[i]-b[i])^2) for f32 vectors using SSE.
 TEXT ·euclidSqF32SSE(SB), NOSPLIT, $0-52
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX
@@ -115,8 +115,8 @@ euclidsse_reduce:
 	MOVSS   X0, ret+48(FP)
 	RET
 
-// euclidSqF32AVX2 computes sum((a[i]-b[i])^2) for f32 vectors using 8-way AVX2 FMA unrolling.
-TEXT ·euclidSqF32AVX2(SB), NOSPLIT, $0-52
+// euclidSqF32AVX2FMA computes sum((a[i]-b[i])^2) for f32 vectors using AVX2 FMA.
+TEXT ·euclidSqF32AVX2FMA(SB), NOSPLIT, $0-52
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX
 	MOVQ    b_base+24(FP), DI

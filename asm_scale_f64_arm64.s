@@ -22,34 +22,34 @@
 
 #include "textflag.h"
 
-// scaleF64Kern multiplies each f64 element by k in place using 4-way NEON unrolling.
+// scaleF64Kern multiplies each f64 element by k in place using NEON.
 TEXT ·scaleF64Kern(SB), NOSPLIT, $0-32
 	MOVD a_base+0(FP), R0
 	MOVD a_len+8(FP), R2
 	FMOVD k+24(FP), F7
-	WORD $0x4E0804E7
+	VDUP V7.D[0], V7.D2
 
 	CMP  $8, R2
 	BLT  scalef64neon_tail2
 
 scalef64neon_loop8:
 	VLD1 (R0), [V0.D2]
-	WORD $0x6E67DC00
+	VFMUL V7.D2, V0.D2, V0.D2
 	VST1 [V0.D2], (R0)
 	ADD  $16, R0
 
 	VLD1 (R0), [V1.D2]
-	WORD $0x6E67DC21
+	VFMUL V7.D2, V1.D2, V1.D2
 	VST1 [V1.D2], (R0)
 	ADD  $16, R0
 
 	VLD1 (R0), [V2.D2]
-	WORD $0x6E67DC42
+	VFMUL V7.D2, V2.D2, V2.D2
 	VST1 [V2.D2], (R0)
 	ADD  $16, R0
 
 	VLD1 (R0), [V3.D2]
-	WORD $0x6E67DC63
+	VFMUL V7.D2, V3.D2, V3.D2
 	VST1 [V3.D2], (R0)
 
 	ADD  $16, R0
@@ -63,7 +63,7 @@ scalef64neon_tail2:
 
 scalef64neon_loop2:
 	VLD1 (R0), [V0.D2]
-	WORD $0x6E67DC00
+	VFMUL V7.D2, V0.D2, V0.D2
 	VST1 [V0.D2], (R0)
 	ADD  $16, R0
 	SUB  $2, R2

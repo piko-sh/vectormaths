@@ -26,16 +26,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func testVectorsF64() ([]float64, []float64) {
-	a := make([]float64, 23)
-	b := make([]float64, 23)
-	for index := range a {
-		a[index] = float64(index%7) - 3
-		b[index] = float64(index%5) + 0.25
-	}
-	return a, b
-}
-
 func TestDotF64DispatchesEveryPath(t *testing.T) {
 	a, b := testVectorsF64()
 	var expected float64
@@ -44,10 +34,7 @@ func TestDotF64DispatchesEveryPath(t *testing.T) {
 	}
 	for _, mode := range dispatchModes {
 		t.Run(mode.name, func(t *testing.T) {
-			if !mode.supported {
-				t.Skip("CPU lacks AVX2")
-			}
-			forceDispatch(t, &hasAVX2F64, mode.avx2)
+			forceDispatchMode(t, mode)
 			assert.InDelta(t, expected, DotF64(a, b), 1e-9)
 		})
 	}

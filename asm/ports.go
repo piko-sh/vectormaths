@@ -24,6 +24,7 @@ import (
 	vectormaths_amd64 "piko.sh/vectormaths/asm/asmgen_arch_amd64"
 	vectormaths_arm64 "piko.sh/vectormaths/asm/asmgen_arch_arm64"
 	vectormaths_wasm "piko.sh/vectormaths/asm/asmgen_arch_wasm"
+	"piko.sh/vectormaths/asm/kernel"
 	"piko.sh/vectormaths/asm/simdvariant"
 )
 
@@ -61,12 +62,6 @@ type VectormathsArchitecturePort interface {
 	// Takes variant (simdvariant.Variant) which selects the instruction set.
 	EmitNormalise(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
-	// EmitSum emits the float64 slice sum assembly function body for the given SIMD variant.
-	//
-	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
-	// Takes variant (simdvariant.Variant) which selects the instruction set.
-	EmitSum(emitter *asmgen.Emitter, variant simdvariant.Variant)
-
 	// EmitAdd emits the float64 pointwise add assembly function body for the given SIMD
 	// variant.
 	//
@@ -87,4 +82,27 @@ type VectormathsArchitecturePort interface {
 	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
 	// Takes variant (simdvariant.Variant) which selects the instruction set.
 	EmitScaleF64(emitter *asmgen.Emitter, variant simdvariant.Variant)
+
+	// SupportsKernel reports whether the adapter emits a parametric kernel for a variant.
+	//
+	// Takes spec (kernel.Spec) which identifies the kernel.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	//
+	// Returns bool which is true when EmitKernel produces a body.
+	SupportsKernel(spec kernel.Spec, variant simdvariant.Variant) bool
+
+	// KernelGuard returns the Go condition checked before running the kernel.
+	//
+	// Takes spec (kernel.Spec) which identifies the kernel.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	//
+	// Returns string which is a Go boolean expression or "".
+	KernelGuard(spec kernel.Spec, variant simdvariant.Variant) string
+
+	// EmitKernel emits the body of a parametric kernel.
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes spec (kernel.Spec) which identifies the kernel.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitKernel(emitter *asmgen.Emitter, spec kernel.Spec, variant simdvariant.Variant)
 }

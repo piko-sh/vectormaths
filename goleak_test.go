@@ -25,5 +25,5 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	goleak.VerifyTestMain(m, goleak.IgnoreAnyFunction("runtime.handleEvent"))
+	goleak.VerifyTestMain(m, platformLeakOptions()...)
 }

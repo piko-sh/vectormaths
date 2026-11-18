@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// dotF32SSE computes sum(a[i]*b[i]) for f32 vectors using 4-way SSE unrolling.
+// dotF32SSE computes sum(a[i]*b[i]) for f32 vectors using SSE.
 TEXT ·dotF32SSE(SB), NOSPLIT, $0-52
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX
@@ -109,7 +109,7 @@ dotsse_reduce:
 	MOVSS   X0, ret+48(FP)
 	RET
 
-// dotF32AVX2 computes sum(a[i]*b[i]) for f32 vectors using 8-way AVX2 unrolling.
+// dotF32AVX2 computes sum(a[i]*b[i]) for f32 vectors using AVX2.
 TEXT ·dotF32AVX2(SB), NOSPLIT, $0-52
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX

@@ -20,57 +20,40 @@
 
 package vectormaths
 
-import (
-	"golang.org/x/sys/cpu"
-)
-
-var (
-	// hasAVX2F64 records whether the CPU supports AVX2.
-	//
-	// Captured at package init so the runtime dispatcher avoids the cpuid query on every
-	// kernel call. Shared with the float32 kernels via the equivalent flag in
-	// dot_f32_amd64.go; declared separately here only because each kernel pair owns its own
-	// runtime-detect flag for build-tag granularity.
-	hasAVX2F64 = cpu.X86.HasAVX2
-)
-
-// dotF64SSE computes the dot product of two equal-length []float64 slices using SSE2 (2
-// doubles per loop iteration). Available on every amd64 CPU; the project's amd64 baseline
-// assumes SSE2.
+// dotF64SSE computes the dot product of equal-length float64 slices using SSE2.
 //
 // Takes a ([]float64) which is the first input vector.
-// Takes b ([]float64) which is the second input vector (must have the same length as a;
-// caller verifies before calling).
+// Takes b ([]float64) which is the second vector, with the same length as a.
 //
-// Returns the scalar dot product sum(a[i]*b[i]).
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 //
 //go:noescape
 func dotF64SSE(a, b []float64) float64
 
-// dotF64AVX2 computes the dot product of two equal-length []float64 slices using AVX2 (4
-// doubles per loop iteration). Requires Haswell+ on Intel / Excavator+ on AMD; the
-// dispatcher in DotF64 falls back to SSE2 on older CPUs.
+// dotF64AVX2FMA computes the dot product of equal-length float64 slices using AVX2 and
+// FMA.
+//
+// The caller must check for both AVX2 and FMA.
 //
 // Takes a ([]float64) which is the first input vector.
 // Takes b ([]float64) which is the second input vector.
 //
-// Returns the scalar dot product sum(a[i]*b[i]).
+// Returns float64 which is the dot product sum(a[i]*b[i]).
 //
 //go:noescape
-func dotF64AVX2(a, b []float64) float64
+func dotF64AVX2FMA(a, b []float64) float64
 
-// DotF64 computes the dot product of two float64 slices.
+// dotF64Kern computes the dot product of equal-length float64 slices.
 //
-// Unequal slice lengths panic with an error wrapping ErrLengthMismatch.
+// It uses AVX2 and FMA when both are available, or SSE2 otherwise.
 //
-// Takes a ([]float64) which is the first operand slice.
-// Takes b ([]float64) which is the second operand slice.
+// Takes a ([]float64) which is the first input vector.
+// Takes b ([]float64) which is the second input vector, as long as a.
 //
 // Returns float64 which is the dot product sum(a[i]*b[i]).
-func DotF64(a, b []float64) float64 {
-	requireEqualLengths("DotF64", len(a), len(b))
-	if hasAVX2F64 {
-		return dotF64AVX2(a, b)
+func dotF64Kern(a, b []float64) float64 {
+	if hasAVX2 && hasFMA {
+		return dotF64AVX2FMA(a, b)
 	}
 	return dotF64SSE(a, b)
 }

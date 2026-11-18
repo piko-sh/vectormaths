@@ -27,22 +27,27 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/cpu"
 )
 
 func TestDotF64KernelBoundariesAMD64(t *testing.T) {
 	t.Parallel()
 
 	kernels := []struct {
-		function func(a, b []float64) float64
-		name     string
+		function  func(a, b []float64) float64
+		name      string
+		supported bool
 	}{
-		{function: dotF64SSE, name: "SSE"},
-		{function: dotF64AVX2, name: "AVX2"},
+		{function: dotF64SSE, name: "SSE", supported: true},
+		{function: dotF64AVX2FMA, name: "AVX2+FMA", supported: cpu.X86.HasAVX2 && cpu.X86.HasFMA},
 	}
 
 	for _, kernel := range kernels {
 		t.Run(kernel.name, func(t *testing.T) {
 			t.Parallel()
+			if !kernel.supported {
+				t.Skip("the CPU lacks the kernel's instruction set")
+			}
 			for _, length := range dotF64UnrolledBoundaryDims {
 				t.Run(fmt.Sprintf("dim=%d", length), func(t *testing.T) {
 					t.Parallel()

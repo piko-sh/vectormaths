@@ -20,11 +20,13 @@
 
 package vectormaths
 
-// normaliseF32 scales v in place to unit length with wasm SIMD128.
+// normaliseF32 scales v in place to unit length using wasm SIMD128.
 //
-// A zero vector is left unchanged.
+// A zero, subnormal, infinite or NaN sum of squares leaves v unchanged.
 //
 // Takes v ([]float32) which is mutated in place.
 //
+// Returns float32 which is the sum of squares before scaling.
+//
 //go:noescape
-func normaliseF32(v []float32)
+func normaliseF32(v []float32) float32

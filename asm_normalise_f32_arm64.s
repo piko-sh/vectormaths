@@ -22,8 +22,8 @@
 
 #include "textflag.h"
 
-// normaliseF32 rescales f32 vector in place so the L2 norm is 1 using NEON.
-TEXT ·normaliseF32(SB), NOSPLIT, $0-24
+// normaliseF32 scales normal-range v to unit length and returns its sum of squares.
+TEXT ·normaliseF32(SB), NOSPLIT, $0-28
 	MOVD v_base+0(FP), R0
 	MOVD v_len+8(FP), R2
 
@@ -52,17 +52,20 @@ norm_tail_loop:
 	CBNZ R2, norm_tail_loop
 
 norm_reduce:
-	WORD $0x6E20D400
-	WORD $0x6E20D400
+	VFADDP V0.S4, V0.S4, V0.S4
+	VFADDP V0.S4, V0.S4, V0.S4
 
 	FADDS F3, F0, F0
 
+	FMOVS F0, ret+24(FP)
 	FMOVS F0, R3
-	CBZ  R3, norm_done
+	SUB  $0x00800000, R3, R3
+	CMP  $0x7F000000, R3
+	BHS  norm_done
 	FSQRTS F0, F0
 	FMOVS $1.0, F1
 	FDIVS F0, F1, F1
-	WORD $0x4E040421
+	VDUP V1.S[0], V1.S4
 
 	MOVD v_base+0(FP), R0
 	MOVD v_len+8(FP), R2
@@ -71,7 +74,7 @@ norm_reduce:
 
 norm_write_loop4:
 	VLD1 (R0), [V2.S4]
-	WORD $0x6E21DC42
+	VFMUL V1.S4, V2.S4, V2.S4
 	VST1 [V2.S4], (R0)
 	ADD  $16, R0
 	SUB  $4, R2

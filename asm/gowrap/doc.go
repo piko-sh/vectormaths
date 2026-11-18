@@ -16,26 +16,5 @@
 // oppression. We built this to empower people, not to enable those who would
 // strip others of their rights and dignity.
 
-//go:build !safe && js && wasm && !nosimd
-
-package vectormaths
-
-// sumF64Kern reduces a []float64 to its sum with wasm SIMD128.
-//
-// It adds the even and odd lane sums, then an odd final element.
-//
-// Takes a ([]float64) which is the input vector.
-//
-// Returns the sum of every element.
-//
-//go:noescape
-func sumF64Kern(a []float64) float64
-
-// SumF64 reduces a []float64 to its sum on js/wasm through the SIMD128 kernel.
-//
-// Takes a ([]float64) which is the input vector.
-//
-// Returns the sum of every element.
-func SumF64(a []float64) float64 {
-	return sumF64Kern(a)
-}
+// Package gowrap generates the Go wrappers, dispatchers and tests for the lane kernels.
+package gowrap

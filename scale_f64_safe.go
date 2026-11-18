@@ -20,8 +20,7 @@
 
 package vectormaths
 
-// ScaleF64 multiplies every element of a by k in place. Pure Go fallback selected by the
-// safe build tag or the js+wasm build.
+// ScaleF64 multiplies every element of a by k in place.
 //
 // Takes a ([]float64) which is mutated in place.
 // Takes k (float64) which is the scalar coefficient.

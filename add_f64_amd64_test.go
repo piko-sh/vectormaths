@@ -37,7 +37,7 @@ func TestAddF64DispatchesEveryPath(t *testing.T) {
 			if !mode.supported {
 				t.Skip("CPU lacks AVX2")
 			}
-			forceDispatch(t, &hasAVX2F64, mode.avx2)
+			forceDispatch(t, &hasAVX2, mode.avx2)
 			dst := make([]float64, len(a))
 			AddF64(dst, a, b)
 			assert.InDeltaSlice(t, expected, dst, 1e-12)

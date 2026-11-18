@@ -33,11 +33,11 @@ TEXT ·addF64Kern(SB), NOSPLIT, $0-72
 	I64Load dst_len+8(FP)
 	Set R3
 	Block
+		Get R3
+		I64Const $2
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $2
-			I64LtU
-			BrIf $1
 			Get R0
 			I32WrapI64
 			Get R1
@@ -64,15 +64,18 @@ TEXT ·addF64Kern(SB), NOSPLIT, $0-72
 			I64Const $2
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $2
+			I64GeU
+			BrIf $0
 		End
 	End
 	Block
+		Get R3
+		I64Const $1
+		I64LtU
+		BrIf $0
 		Loop
-			Get R3
-			I64Const $1
-			I64LtU
-			BrIf $1
 			Get R0
 			I32WrapI64
 			Get R1
@@ -99,7 +102,10 @@ TEXT ·addF64Kern(SB), NOSPLIT, $0-72
 			I64Const $1
 			I64Sub
 			Set R3
-			Br $0
+			Get R3
+			I64Const $1
+			I64GeU
+			BrIf $0
 		End
 	End
 	RET

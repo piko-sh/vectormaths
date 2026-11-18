@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// dotF32 computes sum(a[i]*b[i]) for f32 vectors using 8-way NEON unrolling.
+// dotF32 computes sum(a[i]*b[i]) for f32 vectors using NEON.
 TEXT ·dotF32(SB), NOSPLIT, $0-52
 	MOVD a_base+0(FP), R0
 	MOVD a_len+8(FP), R2
@@ -94,13 +94,13 @@ dot_loop32:
 	CMP  $32, R2
 	BGE  dot_loop32
 
-	WORD $0x4E24D400
-	WORD $0x4E25D400
-	WORD $0x4E26D400
-	WORD $0x4E27D400
-	WORD $0x4E28D400
-	WORD $0x4E29D400
-	WORD $0x4E2AD400
+	VFADD V4.S4, V0.S4, V0.S4
+	VFADD V5.S4, V0.S4, V0.S4
+	VFADD V6.S4, V0.S4, V0.S4
+	VFADD V7.S4, V0.S4, V0.S4
+	VFADD V8.S4, V0.S4, V0.S4
+	VFADD V9.S4, V0.S4, V0.S4
+	VFADD V10.S4, V0.S4, V0.S4
 
 dot_tail4:
 	CMP  $4, R2
@@ -129,8 +129,8 @@ dot_tail_loop:
 	CBNZ  R2, dot_tail_loop
 
 dot_reduce:
-	WORD $0x6E20D400
-	WORD $0x6E20D400
+	VFADDP V0.S4, V0.S4, V0.S4
+	VFADDP V0.S4, V0.S4, V0.S4
 
 	FADDS F3, F0, F0
 

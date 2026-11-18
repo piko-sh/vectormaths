@@ -22,8 +22,8 @@
 
 #include "textflag.h"
 
-// normaliseF32SSE rescales f32 vector in place so the L2 norm is 1 using SSE.
-TEXT ·normaliseF32SSE(SB), NOSPLIT, $0-24
+// normaliseF32SSE scales normal-range v to unit length and returns its sum of squares.
+TEXT ·normaliseF32SSE(SB), NOSPLIT, $0-28
 	MOVQ    v_base+0(FP), SI
 	MOVQ    v_len+8(FP), CX
 	XORPS   X0, X0
@@ -61,9 +61,15 @@ normsse_reduce:
 	SHUFPS  $0x55, X1, X1
 	ADDSS   X1, X0
 
-	XORPS   X4, X4
+	MOVSS   X0, ret+24(FP)
+	MOVL    $0x00800000, AX
+	MOVQ    AX, X4
 	UCOMISS X4, X0
-	JE      normsse_done
+	JB      normsse_done
+	MOVL    $0x7F7FFFFF, AX
+	MOVQ    AX, X4
+	UCOMISS X4, X0
+	JA      normsse_done
 	SQRTSS  X0, X0
 	MOVL    $0x3F800000, AX
 	MOVQ    AX, X1
@@ -99,8 +105,8 @@ normsse_write_tail_loop:
 normsse_done:
 	RET
 
-// normaliseF32AVX2 rescales f32 vector in place so the L2 norm is 1 using AVX2.
-TEXT ·normaliseF32AVX2(SB), NOSPLIT, $0-24
+// normaliseF32AVX2 scales normal-range v to unit length and returns its sum of squares.
+TEXT ·normaliseF32AVX2(SB), NOSPLIT, $0-28
 	MOVQ    v_base+0(FP), SI
 	MOVQ    v_len+8(FP), CX
 	VXORPS  Y0, Y0, Y0
@@ -139,9 +145,15 @@ normavx_reduce:
 	VADDSS  X1, X0, X0
 	VADDSS  X3, X0, X0
 
-	VXORPS  X4, X4, X4
+	VMOVSS  X0, ret+24(FP)
+	MOVL    $0x00800000, AX
+	MOVQ    AX, X4
 	VUCOMISS X4, X0
-	JE      normavx_done_zero
+	JB      normavx_done_zero
+	MOVL    $0x7F7FFFFF, AX
+	MOVQ    AX, X4
+	VUCOMISS X4, X0
+	JA      normavx_done_zero
 	VSQRTSS X0, X0, X0
 	MOVL    $0x3F800000, AX
 	MOVQ    AX, X1

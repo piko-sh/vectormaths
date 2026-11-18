@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// addF64NEON computes dst[i] = a[i] + b[i] for f64 vectors using 4-way NEON unrolling.
+// addF64NEON computes dst[i] = a[i] + b[i] for f64 vectors using NEON.
 TEXT ·addF64NEON(SB), NOSPLIT, $0-72
 	MOVD dst_base+0(FP), R0
 	MOVD dst_len+8(FP), R3
@@ -35,10 +35,10 @@ TEXT ·addF64NEON(SB), NOSPLIT, $0-72
 addf64neon_loop8:
 	VLD1 (R1), [V0.D2, V1.D2, V2.D2, V3.D2]
 	VLD1 (R2), [V4.D2, V5.D2, V6.D2, V7.D2]
-	WORD $0x4E64D400
-	WORD $0x4E65D421
-	WORD $0x4E66D442
-	WORD $0x4E67D463
+	VFADD V4.D2, V0.D2, V0.D2
+	VFADD V5.D2, V1.D2, V1.D2
+	VFADD V6.D2, V2.D2, V2.D2
+	VFADD V7.D2, V3.D2, V3.D2
 	VST1 [V0.D2, V1.D2, V2.D2, V3.D2], (R0)
 	ADD  $64, R1
 	ADD  $64, R2
@@ -54,7 +54,7 @@ addf64neon_tail2:
 addf64neon_loop2:
 	VLD1 (R1), [V0.D2]
 	VLD1 (R2), [V1.D2]
-	WORD $0x4E61D400
+	VFADD V1.D2, V0.D2, V0.D2
 	VST1 [V0.D2], (R0)
 	ADD  $16, R1
 	ADD  $16, R2

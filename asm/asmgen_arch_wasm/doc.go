@@ -18,6 +18,6 @@
 
 // Package asmgen_arch_wasm emits vectormaths kernels with WebAssembly SIMD128.
 //
-// Reductions sum each lane, combine lanes in order, then add the scalar tail. They do not
-// use fused multiply-add.
+// No kernel uses fused multiply-add. Lane sums and products use the same accumulation
+// order as the other architectures.
 package asmgen_arch_wasm

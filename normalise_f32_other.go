@@ -20,22 +20,28 @@
 
 package vectormaths
 
-import "math"
+import (
+	"math"
+)
 
-// normaliseF32 normalises a float32 vector in place using pure Go. This fallback is used
-// on architectures without SIMD support.
+// normaliseF32 scales v in place to unit length using Go.
 //
-// Takes v ([]float32) which is modified in place to have unit length.
-func normaliseF32(v []float32) {
+// A zero, subnormal, infinite or NaN sum of squares leaves v unchanged.
+//
+// Takes v ([]float32) which is the vector to normalise.
+//
+// Returns float32 which is the sum of squares before scaling.
+func normaliseF32(v []float32) float32 {
 	var sum float32
 	for _, x := range v {
 		sum += x * x
 	}
-	if sum == 0 {
-		return
+	if !inNormalRangeF32(sum) {
+		return sum
 	}
 	reciprocalSqrt := float32(1.0 / math.Sqrt(float64(sum)))
 	for i := range v {
 		v[i] *= reciprocalSqrt
 	}
+	return sum
 }

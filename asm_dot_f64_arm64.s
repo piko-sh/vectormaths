@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// dotF64Kern computes sum(a[i]*b[i]) for f64 vectors using 8-way NEON unrolling.
+// dotF64Kern computes sum(a[i]*b[i]) for f64 vectors using NEON.
 TEXT ·dotF64Kern(SB), NOSPLIT, $0-56
 	MOVD a_base+0(FP), R0
 	MOVD a_len+8(FP), R2
@@ -44,49 +44,49 @@ TEXT ·dotF64Kern(SB), NOSPLIT, $0-56
 dotf64_loop16:
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC20
+	VFMLA V2.D2, V1.D2, V0.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC24
+	VFMLA V2.D2, V1.D2, V4.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC25
+	VFMLA V2.D2, V1.D2, V5.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC26
+	VFMLA V2.D2, V1.D2, V6.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC27
+	VFMLA V2.D2, V1.D2, V7.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC28
+	VFMLA V2.D2, V1.D2, V8.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC29
+	VFMLA V2.D2, V1.D2, V9.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC2A
+	VFMLA V2.D2, V1.D2, V10.D2
 
 	ADD  $16, R0
 	ADD  $16, R1
@@ -94,13 +94,13 @@ dotf64_loop16:
 	CMP  $16, R2
 	BGE  dotf64_loop16
 
-	WORD $0x4E64D400
-	WORD $0x4E65D400
-	WORD $0x4E66D400
-	WORD $0x4E67D400
-	WORD $0x4E68D400
-	WORD $0x4E69D400
-	WORD $0x4E6AD400
+	VFADD V4.D2, V0.D2, V0.D2
+	VFADD V5.D2, V0.D2, V0.D2
+	VFADD V6.D2, V0.D2, V0.D2
+	VFADD V7.D2, V0.D2, V0.D2
+	VFADD V8.D2, V0.D2, V0.D2
+	VFADD V9.D2, V0.D2, V0.D2
+	VFADD V10.D2, V0.D2, V0.D2
 
 dotf64_tail2:
 	CMP  $2, R2
@@ -109,7 +109,7 @@ dotf64_tail2:
 dotf64_loop2:
 	VLD1 (R0), [V1.D2]
 	VLD1 (R1), [V2.D2]
-	WORD $0x4E62CC20
+	VFMLA V2.D2, V1.D2, V0.D2
 	ADD  $16, R0
 	ADD  $16, R1
 	SUB  $2, R2
@@ -130,7 +130,7 @@ dotf64_tail_loop:
 	CBNZ R2, dotf64_tail_loop
 
 dotf64_reduce:
-	WORD $0x6E60D400
+	VFADDP V0.D2, V0.D2, V0.D2
 	FADDD F3, F0, F0
 
 	FMOVD F0, ret+48(FP)

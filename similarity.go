@@ -26,20 +26,24 @@ import (
 type Metric string
 
 const (
-	// Cosine uses cosine similarity. Values range from -1 to 1, where 1 means the vectors
-	// point in the same direction.
+	// Cosine selects cosine similarity.
 	Cosine Metric = "cosine"
 
 	// Euclidean uses Euclidean distance converted to a similarity score in [0, 1] where 1
 	// means identical vectors.
 	Euclidean Metric = "euclidean"
 
-	// DotProduct uses the raw dot product. Higher values indicate greater similarity.
+	// DotProduct selects the raw dot product.
 	DotProduct Metric = "dot_product"
+
+	// smallestNormalF32 is the smallest positive normal float32.
+	smallestNormalF32 = 0x1p-126
 )
 
-// ComputeSimilarity calculates the similarity between two vectors using the specified
-// metric.
+// ComputeSimilarity calculates vector similarity using the selected metric.
+//
+// Results can differ between CPUs. ComputeSimilarityConsistent gives the same bits across
+// CPUs.
 //
 // Takes a ([]float32) which is the first vector.
 // Takes b ([]float32) which is the second vector.
@@ -60,28 +64,27 @@ func ComputeSimilarity(a, b []float32, metric Metric) float32 {
 
 // CosineSimilarity calculates the cosine similarity between two vectors.
 //
+// Accumulation order and fused multiply-add can make results differ between CPUs. A zero,
+// subnormal, infinite or NaN squared norm triggers recomputation in float64.
+// CosineSimilarityConsistent gives the same bits across CPUs.
+//
 // Takes a ([]float32) which is the first vector to compare.
 // Takes b ([]float32) which is the second vector to compare.
 //
-// Returns float32 which is in [-1, 1], or zero when lengths differ, vectors are empty
-// or either vector has zero magnitude.
+// Returns float32 which is in [-1, 1], or zero when lengths differ, vectors are empty or
+// either vector has zero magnitude. A NaN element gives NaN.
 func CosineSimilarity(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0
 	}
-
-	dot := dotF32(a, b)
-	normA := dotF32(a, a)
-	normB := dotF32(b, b)
-
-	if normA == 0 || normB == 0 {
-		return 0
-	}
-
-	return dot / float32(math.Sqrt(float64(normA)*float64(normB)))
+	similarity, _ := cosine(a, b)
+	return similarity
 }
 
 // EuclideanSimilarity converts Euclidean distance to a similarity score.
+//
+// Results can differ between CPUs. EuclideanSimilarityConsistent gives the same bits
+// across CPUs.
 //
 // Takes a ([]float32) which is the first vector to compare.
 // Takes b ([]float32) which is the second vector to compare.
@@ -91,13 +94,14 @@ func EuclideanSimilarity(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0
 	}
-
-	sumSq := euclidSqF32Kern(a, b)
-	distance := math.Sqrt(float64(sumSq))
+	distance := math.Sqrt(float64(squaredDistance(a, b)))
 	return float32(1.0 / (1.0 + distance))
 }
 
 // EuclidSqF32 computes the squared Euclidean distance between two float32 vectors.
+//
+// Results can differ between CPUs. Non-finite sums are recomputed in float64.
+// EuclidSqF32Consistent gives the same bits across CPUs.
 //
 // Takes a ([]float32) which is the first vector.
 // Takes b ([]float32) which is the second vector.
@@ -108,42 +112,49 @@ func EuclidSqF32(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0
 	}
-	return euclidSqF32Kern(a, b)
+	return squaredDistance(a, b)
 }
 
 // DotProductSimilarity calculates the dot product between two vectors.
 //
+// Results can differ between CPUs. Non-finite sums are recomputed in float64.
+// DotProductSimilarityConsistent gives the same bits across CPUs.
+//
 // Takes a ([]float32) which is the first vector.
 // Takes b ([]float32) which is the second vector.
 //
-// Returns float32 which is the dot product result, or zero if the vectors have different
-// lengths or are empty. DotProductSimilarityChecked reports those cases as errors.
+// Returns float32 which is the dot product, or zero if the vectors have different lengths
+// or are empty. DotProductSimilarityChecked reports those cases as errors.
 func DotProductSimilarity(a, b []float32) float32 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0
 	}
-
-	return dotF32(a, b)
+	if dot := dotF32(a, b); isFiniteF32(dot) {
+		return dot
+	}
+	return float32(dotF64Widened(a, b))
 }
 
-// NormaliseF32 normalises a float32 vector in place, dividing each element by the
-// vector's Euclidean magnitude so that the result has unit length (magnitude of 1.0). If
-// the vector is zero (all elements are zero), it is left unchanged to avoid division by
-// zero.
+// NormaliseF32 scales a float32 vector in place to unit length.
 //
-// This is useful for pre-normalising vectors before cosine similarity comparisons, which
-// then reduce to a single dot product.
+// A zero vector is left unchanged. Results can differ between CPUs. A zero, subnormal,
+// infinite or NaN sum of squares triggers recomputation in float64.
+// NormaliseF32Consistent gives the same bits across CPUs.
 //
 // Takes v ([]float32) which is modified in place.
 func NormaliseF32(v []float32) {
 	if len(v) == 0 {
 		return
 	}
-	normaliseF32(v)
+	if sum := normaliseF32(v); !inNormalRangeF32(sum) {
+		NormaliseF32Consistent(v)
+	}
 }
 
-// NormF32 returns the L2 (Euclidean) magnitude of a float32 vector. This is the square
-// root of the sum of squared elements.
+// NormF32 returns the L2 magnitude of a float32 vector.
+//
+// Results can differ between CPUs. A zero, subnormal, infinite or NaN sum of squares
+// triggers recomputation in float64. NormF32Consistent gives the same bits across CPUs.
 //
 // Takes v ([]float32) which is the input vector.
 //
@@ -152,5 +163,80 @@ func NormF32(v []float32) float32 {
 	if len(v) == 0 {
 		return 0
 	}
-	return float32(math.Sqrt(float64(dotF32(v, v))))
+	if sum := dotF32(v, v); inNormalRangeF32(sum) {
+		return float32(math.Sqrt(float64(sum)))
+	}
+	return NormF32Consistent(v)
+}
+
+// DotF64 computes the dot product of two float64 slices.
+//
+// Results can differ between CPUs. DotF64Consistent gives the same bits across CPUs.
+//
+// A length mismatch causes a panic with an error wrapping ErrLengthMismatch.
+//
+// Takes a ([]float64) which is the first operand slice.
+// Takes b ([]float64) which is the second operand slice.
+//
+// Returns float64 which is the dot product sum(a[i]*b[i]).
+func DotF64(a, b []float64) float64 {
+	requireEqualLengths("DotF64", len(a), len(b))
+	return dotF64Kern(a, b)
+}
+
+// cosine computes the fast cosine similarity of two vectors of equal, non-zero length.
+//
+// Takes a ([]float32) which is the first vector.
+// Takes b ([]float32) which is the second vector, as long as a.
+//
+// Returns float32 which is the similarity clamped to [-1, 1], or 0 for a zero vector.
+// Returns bool which is false when either vector has zero magnitude.
+func cosine(a, b []float32) (float32, bool) {
+	normA, normB := dotF32(a, a), dotF32(b, b)
+	if !inNormalRangeF32(normA) || !inNormalRangeF32(normB) {
+		return cosineConsistent(a, b)
+	}
+	return clampCosine(float64(dotF32(a, b)) / math.Sqrt(float64(normA)*float64(normB))), true
+}
+
+// squaredDistance computes the fast squared Euclidean distance of two vectors of equal
+// length.
+//
+// Takes a ([]float32) which is the first vector.
+// Takes b ([]float32) which is the second vector, as long as a.
+//
+// Returns float32 which is the sum of squared differences.
+func squaredDistance(a, b []float32) float32 {
+	if sum := euclidSqF32Kern(a, b); isFiniteF32(sum) {
+		return sum
+	}
+	return float32(squaredDistanceF64(a, b))
+}
+
+// clampCosine clamps a cosine to [-1, 1] against rounding and rounds it to float32.
+//
+// Takes value (float64) which is the unclamped cosine.
+//
+// Returns float32 which is in [-1, 1], or NaN when value is NaN.
+func clampCosine(value float64) float32 {
+	return float32(max(-1, min(1, value)))
+}
+
+// inNormalRangeF32 reports whether a non-negative sum is a normal finite float32, so that
+// it neither overflowed nor lost precision to underflow.
+//
+// Takes sum (float32) which is the sum to check.
+//
+// Returns bool which is false for zero, subnormal, infinite and NaN sums.
+func inNormalRangeF32(sum float32) bool {
+	return sum >= smallestNormalF32 && sum <= math.MaxFloat32
+}
+
+// isFiniteF32 reports whether a float32 is neither infinite nor NaN.
+//
+// Takes value (float32) which is the value to check.
+//
+// Returns bool which is true for finite values.
+func isFiniteF32(value float32) bool {
+	return value-value == 0
 }

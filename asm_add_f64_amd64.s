@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// addF64SSE computes dst[i] = a[i] + b[i] for f64 vectors using 2-way SSE2 unrolling.
+// addF64SSE computes dst[i] = a[i] + b[i] for f64 vectors using SSE2.
 TEXT ·addF64SSE(SB), NOSPLIT, $0-72
 	MOVQ    dst_base+0(FP), DI
 	MOVQ    dst_len+8(FP), CX
@@ -81,7 +81,7 @@ addf64sse_tail_loop:
 addf64sse_done:
 	RET
 
-// addF64AVX2 computes dst[i] = a[i] + b[i] for f64 vectors using 4-way AVX2 unrolling.
+// addF64AVX2 computes dst[i] = a[i] + b[i] for f64 vectors using AVX2.
 TEXT ·addF64AVX2(SB), NOSPLIT, $0-72
 	MOVQ    dst_base+0(FP), DI
 	MOVQ    a_base+24(FP), SI

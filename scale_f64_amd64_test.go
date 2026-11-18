@@ -32,7 +32,7 @@ func TestScaleF64DispatchesEveryPath(t *testing.T) {
 			if !mode.supported {
 				t.Skip("CPU lacks AVX2")
 			}
-			forceDispatch(t, &hasAVX2F64, mode.avx2)
+			forceDispatch(t, &hasAVX2, mode.avx2)
 			a, _ := testVectorsF64()
 			expected := make([]float64, len(a))
 			for index, value := range a {

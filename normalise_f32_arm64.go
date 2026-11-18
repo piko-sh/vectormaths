@@ -20,10 +20,13 @@
 
 package vectormaths
 
-// normaliseF32 normalises a float32 vector in place using NEON SIMD instructions. NEON is
-// mandatory on all arm64 CPUs.
+// normaliseF32 scales v in place to unit length using NEON and fused multiply-add.
 //
-// Takes v ([]float32) which is modified in place to have unit length.
+// A zero, subnormal, infinite or NaN sum of squares leaves v unchanged.
+//
+// Takes v ([]float32) which is the vector to normalise.
+//
+// Returns float32 which is the sum of squares before scaling.
 //
 //go:noescape
-func normaliseF32(v []float32)
+func normaliseF32(v []float32) float32

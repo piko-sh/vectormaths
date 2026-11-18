@@ -27,8 +27,8 @@ import (
 // dotProductHandlers returns the handler definitions for the dot product SIMD functions
 // across all supported architectures.
 //
-// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing SSE, AVX2,
-// and NEON variants.
+// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing all
+// supported variants.
 func dotProductHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return []asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		handlerDotF32SSE(),
@@ -45,7 +45,7 @@ func dotProductHandlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort
 func handlerDotF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "dotF32SSE",
-		Comment:       "dotF32SSE computes sum(a[i]*b[i]) for f32 vectors using 4-way SSE unrolling.",
+		Comment:       "dotF32SSE computes sum(a[i]*b[i]) for f32 vectors using SSE.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -61,7 +61,7 @@ func handlerDotF32SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerDotF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "dotF32AVX2",
-		Comment:       "dotF32AVX2 computes sum(a[i]*b[i]) for f32 vectors using 8-way AVX2 unrolling.",
+		Comment:       "dotF32AVX2 computes sum(a[i]*b[i]) for f32 vectors using AVX2.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -77,7 +77,7 @@ func handlerDotF32AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 func handlerDotF32NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "dotF32",
-		Comment:       "dotF32 computes sum(a[i]*b[i]) for f32 vectors using 8-way NEON unrolling.",
+		Comment:       "dotF32 computes sum(a[i]*b[i]) for f32 vectors using NEON.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-52", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {

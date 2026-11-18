@@ -27,8 +27,8 @@ import (
 // scaleF64Handlers returns the handler definitions for the in-place float64
 // vector-by-scalar multiply SIMD functions across all supported architectures.
 //
-// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing SSE, AVX2,
-// and NEON variants.
+// Returns []asmgen.HandlerDefinition[VectormathsArchitecturePort] containing all
+// supported variants.
 func scaleF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return []asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		handlerScaleF64SSE(),
@@ -46,7 +46,7 @@ func scaleF64Handlers() []asmgen.HandlerDefinition[VectormathsArchitecturePort] 
 func handlerScaleF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "scaleF64SSE",
-		Comment:       "scaleF64SSE multiplies each f64 element by k in place using 2-way SSE2 unrolling.",
+		Comment:       "scaleF64SSE multiplies each f64 element by k in place using SSE2.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -63,7 +63,7 @@ func handlerScaleF64SSE() asmgen.HandlerDefinition[VectormathsArchitecturePort] 
 func handlerScaleF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "scaleF64AVX2",
-		Comment:       "scaleF64AVX2 multiplies each f64 element by k in place using 4-way AVX2 unrolling.",
+		Comment:       "scaleF64AVX2 multiplies each f64 element by k in place using AVX2.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureAMD64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {
@@ -80,7 +80,7 @@ func handlerScaleF64AVX2() asmgen.HandlerDefinition[VectormathsArchitecturePort]
 func handlerScaleF64NEON() asmgen.HandlerDefinition[VectormathsArchitecturePort] {
 	return asmgen.HandlerDefinition[VectormathsArchitecturePort]{
 		Name:          "scaleF64Kern",
-		Comment:       "scaleF64Kern multiplies each f64 element by k in place using 4-way NEON unrolling.",
+		Comment:       "scaleF64Kern multiplies each f64 element by k in place using NEON.",
 		Architectures: []asmgen.Architecture{asmgen.ArchitectureARM64},
 		FrameSize:     "$0-32", Flags: "NOSPLIT",
 		Emit: func(emitter *asmgen.Emitter, architecture VectormathsArchitecturePort) {

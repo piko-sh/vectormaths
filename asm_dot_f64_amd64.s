@@ -22,7 +22,7 @@
 
 #include "textflag.h"
 
-// dotF64SSE computes sum(a[i]*b[i]) for f64 vectors using 4-way SSE2 unrolling.
+// dotF64SSE computes sum(a[i]*b[i]) for f64 vectors using SSE2.
 TEXT ·dotF64SSE(SB), NOSPLIT, $0-56
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX
@@ -105,8 +105,8 @@ dotf64sse_reduce:
 	MOVSD   X0, ret+48(FP)
 	RET
 
-// dotF64AVX2 computes sum(a[i]*b[i]) for f64 vectors using 8-way AVX2 unrolling.
-TEXT ·dotF64AVX2(SB), NOSPLIT, $0-56
+// dotF64AVX2FMA computes sum(a[i]*b[i]) for f64 vectors using AVX2 FMA.
+TEXT ·dotF64AVX2FMA(SB), NOSPLIT, $0-56
 	MOVQ    a_base+0(FP), SI
 	MOVQ    a_len+8(FP), CX
 	MOVQ    b_base+24(FP), DI

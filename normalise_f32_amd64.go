@@ -20,30 +20,38 @@
 
 package vectormaths
 
-// normaliseF32SSE normalises a float32 vector in place using SSE (4 float32s per
-// iteration). Guaranteed on all amd64 CPUs.
+// normaliseF32SSE scales v in place to unit length using SSE.
 //
-// Takes v ([]float32) which is modified in place to have unit length.
+// A zero, subnormal, infinite or NaN sum of squares leaves v unchanged.
 //
-//go:noescape
-func normaliseF32SSE(v []float32)
-
-// normaliseF32AVX2 normalises a float32 vector in place using AVX2 (8 float32s per
-// iteration). Requires AVX2 support.
+// Takes v ([]float32) which is the vector to normalise.
 //
-// Takes v ([]float32) which is modified in place to have unit length.
+// Returns float32 which is the sum of squares before scaling.
 //
 //go:noescape
-func normaliseF32AVX2(v []float32)
+func normaliseF32SSE(v []float32) float32
 
-// normaliseF32 normalises a float32 vector in place using SIMD. Dispatches to AVX2 or SSE
-// based on runtime CPU detection.
+// normaliseF32AVX2 scales v in place to unit length using AVX2.
 //
-// Takes v ([]float32) which is modified in place to have unit length.
-func normaliseF32(v []float32) {
+// A zero, subnormal, infinite or NaN sum of squares leaves v unchanged.
+//
+// Takes v ([]float32) which is the vector to normalise.
+//
+// Returns float32 which is the sum of squares before scaling.
+//
+//go:noescape
+func normaliseF32AVX2(v []float32) float32
+
+// normaliseF32 scales v in place to unit length using SIMD selected for the current CPU.
+//
+// A zero, subnormal, infinite or NaN sum of squares leaves v unchanged.
+//
+// Takes v ([]float32) which is the vector to normalise.
+//
+// Returns float32 which is the sum of squares before scaling.
+func normaliseF32(v []float32) float32 {
 	if hasAVX2 {
-		normaliseF32AVX2(v)
-		return
+		return normaliseF32AVX2(v)
 	}
-	normaliseF32SSE(v)
+	return normaliseF32SSE(v)
 }

@@ -16,19 +16,7 @@
 // oppression. We built this to empower people, not to enable those who would
 // strip others of their rights and dignity.
 
-//go:build !safe && !(js && wasm) && !amd64 && !arm64
-
-package vectormaths
-
-// SumF64 reduces a float64 slice to its sum.
+// Package kernel describes the integer and float kernels emitted by the adapters.
 //
-// Takes a ([]float64) which is the operand slice.
-//
-// Returns sum(a[i]).
-func SumF64(a []float64) float64 {
-	sum := 0.0
-	for _, v := range a {
-		sum += v
-	}
-	return sum
-}
+// Kernels process whole vectors and leave scalar tails to their Go callers.
+package kernel

@@ -53,9 +53,30 @@ func TestUnsupportedRecordsTheFailure(t *testing.T) {
 	t.Parallel()
 
 	emitter := asmgen.NewEmitter()
-	Unsupported(emitter, "EmitDotProduct", NEON)
+	Unsupported(emitter, "EmitKernel addI32", NEON)
 	err := emitter.Err()
 	require.ErrorIs(t, err, ErrUnknownVariant)
 	require.ErrorIs(t, err, asmgen.ErrHandlerEmission)
-	assert.Contains(t, err.Error(), "NEON for EmitDotProduct")
+	assert.Contains(t, err.Error(), "NEON for EmitKernel addI32")
+}
+
+func TestVectorBytes(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name    string
+		variant Variant
+		want    int
+	}{
+		{name: "AVX2 is 256 bits", variant: AVX2, want: 32},
+		{name: "SSE is 128 bits", variant: SSE, want: 16},
+		{name: "NEON is 128 bits", variant: NEON, want: 16},
+		{name: "SIMD128 is 128 bits", variant: SIMD128, want: 16},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, testCase.want, testCase.variant.VectorBytes())
+		})
+	}
 }

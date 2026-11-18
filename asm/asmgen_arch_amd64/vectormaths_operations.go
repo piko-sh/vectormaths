@@ -79,22 +79,6 @@ func (v *amd64VectormathsOps) EmitNormalise(e *asmgen.Emitter, variant simdvaria
 	}
 }
 
-// EmitSum emits the float64 slice sum function body for the given variant.
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
-// Takes variant (simdvariant.Variant) which must be SSE or AVX2. Any other variant
-// records simdvariant.ErrUnknownVariant.
-func (v *amd64VectormathsOps) EmitSum(e *asmgen.Emitter, variant simdvariant.Variant) {
-	switch variant {
-	case simdvariant.SSE:
-		v.emitSumF64SSE(e)
-	case simdvariant.AVX2:
-		v.emitSumF64AVX2(e)
-	default:
-		simdvariant.Unsupported(e, "EmitSum", variant)
-	}
-}
-
 // EmitAdd emits the float64 pointwise add function body for the given variant.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
@@ -226,9 +210,7 @@ func (*amd64VectormathsOps) emitScaleF64SSE(e *asmgen.Emitter) {
 	})
 }
 
-// emitScaleF64AVX2 emits the complete AVX2 in-place float64 scale function body. 4-way
-// unrolled (each slot is one VMULPD with the broadcast scalar in Y7) plus chained 4-wide
-// and 2-wide tails before the scalar drain.
+// emitScaleF64AVX2 emits the AVX2 in-place float64 scale kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly.
 func (*amd64VectormathsOps) emitScaleF64AVX2(e *asmgen.Emitter) {
@@ -290,9 +272,9 @@ func (*amd64VectormathsOps) emitAddF64AVX2(e *asmgen.Emitter) {
 	})
 }
 
-// emitSSEDoubleHorizontalReduce emits the SSE2 horizontal reduction sequence that
-// collapses the two float64 lanes of X0 into a single scalar in the low lane of X0 via
-// UNPCKHPD + ADDSD. Uses X1 as scratch.
+// emitSSEDoubleHorizontalReduce sums the two float64 lanes of X0 into its low lane.
+//
+// X1 is a scratch register.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly.
 func (*amd64VectormathsOps) emitSSEDoubleHorizontalReduce(e *asmgen.Emitter) {
@@ -301,9 +283,10 @@ func (*amd64VectormathsOps) emitSSEDoubleHorizontalReduce(e *asmgen.Emitter) {
 	inst(e, asmamd64.OperationAddScalarDouble, "X1, X0")
 }
 
-// emitAVX2DoubleHorizontalReduce emits the AVX2 horizontal reduction sequence that
-// collapses the four float64 lanes of Y0 into a single scalar in the low lane of X0 via
-// VEXTRACTF128 + VADDPD + VSHUFPD $1. Uses X1 as scratch.
+// emitAVX2DoubleHorizontalReduce sums the four float64 lanes of Y0 into the low lane of
+// X0.
+//
+// X1 is a scratch register.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly.
 func (*amd64VectormathsOps) emitAVX2DoubleHorizontalReduce(e *asmgen.Emitter) {
@@ -313,72 +296,9 @@ func (*amd64VectormathsOps) emitAVX2DoubleHorizontalReduce(e *asmgen.Emitter) {
 	inst(e, asmamd64.OperationVexAddScalarDouble, "X1, X0, X0")
 }
 
-// emitSumF64SSE emits the complete SSE2 float64 sum function body. 4-way unrolled across
-// XMM accumulators X0/X4/X5/X6 (2 doubles each).
+// emitSSEHorizontalReduce sums the four float32 lanes of X0 into its low lane.
 //
-// Takes e (*asmgen.Emitter) which receives the generated assembly.
-func (v *amd64VectormathsOps) emitSumF64SSE(e *asmgen.Emitter) {
-	accumulators := []string{"X0", "X4", "X5", "X6"}
-	unrolled.EmitUnrolledReduction(e, unrolled.UnrolledReductionSpec{
-		LabelPrefix:        "sumf64sse",
-		NarrowerTailLabel:  "_tail2",
-		Accumulators:       accumulators,
-		LanesPerAcc:        2,
-		BytesPerElement:    8,
-		BlanksBetweenSlots: false,
-		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
-			sumF64SSEPrologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
-		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
-			sumF64SSEAccumBody(e, accumulator, offset)
-		},
-		EmitLoopFooter:   sumF64SSELoopFooter,
-		EmitFold:         sumF64SSEFold,
-		EmitNarrowerLoop: sumF64SSENarrowerLoop,
-		EmitScalarTail:   sumF64SSEScalarTail,
-		EmitReduceAndReturn: func(e *asmgen.Emitter) {
-			sumF64SSEReduceAndReturn(e, v)
-		},
-	})
-}
-
-// emitSumF64AVX2 emits the complete AVX2 float64 sum function body. 8-way unrolled across
-// YMM accumulators Y0/Y4-Y10 (4 doubles each).
-//
-// Takes e (*asmgen.Emitter) which receives the generated assembly.
-func (v *amd64VectormathsOps) emitSumF64AVX2(e *asmgen.Emitter) {
-	accumulators := []string{"Y0", "Y4", "Y5", "Y6", "Y7", "Y8", "Y9", "Y10"}
-	unrolled.EmitUnrolledReduction(e, unrolled.UnrolledReductionSpec{
-		LabelPrefix:        "sumf64avx",
-		NarrowerTailLabel:  "_tail4",
-		Accumulators:       accumulators,
-		LanesPerAcc:        4,
-		BytesPerElement:    8,
-		BlanksBetweenSlots: false,
-		EmitPrologue: func(e *asmgen.Emitter, unrollWidth int, narrowerTailFullLabel string) {
-			sumF64AVX2Prologue(e, accumulators, unrollWidth, narrowerTailFullLabel)
-		},
-		EmitOneAccumBody: func(e *asmgen.Emitter, accumulator string, offset int, _ int) {
-			sumF64AVX2AccumBody(e, accumulator, offset)
-		},
-		EmitLoopFooter:   sumF64AVX2LoopFooter,
-		EmitFold:         sumF64AVX2Fold,
-		EmitNarrowerLoop: sumF64AVX2NarrowerLoop,
-		EmitScalarTail:   sumF64AVX2ScalarTail,
-		EmitReduceAndReturn: func(e *asmgen.Emitter) {
-			sumF64AVX2ReduceAndReturn(e, v)
-		},
-	})
-}
-
-// emitSSEHorizontalReduce emits the SSE horizontal reduction sequence that collapses the
-// four float32 lanes of X0 into a single scalar in the low lane of X0.
-//
-// The algorithm moves the high pair down (MOVHLPS), adds the two halves, then shuffles
-// the second element into X1 and adds once more, leaving the scalar sum in X0[0].
-//
-// Expects the packed accumulator in X0. Uses X1 as scratch. Produces a scalar sum in the
-// low lane of X0.
+// X1 is a scratch register.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (*amd64VectormathsOps) emitSSEHorizontalReduce(e *asmgen.Emitter) {
@@ -389,15 +309,9 @@ func (*amd64VectormathsOps) emitSSEHorizontalReduce(e *asmgen.Emitter) {
 	inst(e, asmamd64.OperationAddScalarSingle, "X1, X0")
 }
 
-// emitAVX2HorizontalReduce emits the AVX2 horizontal reduction sequence that collapses
-// the eight float32 lanes of Y0 into a single scalar in the low lane of X0.
+// emitAVX2HorizontalReduce sums the eight float32 lanes of Y0 into the low lane of X0.
 //
-// The algorithm first extracts the upper 128-bit half of Y0 into X1 (VEXTRACTF128), adds
-// it to the lower half, then performs two cross-lane shuffles (VSHUFPS) with adds to
-// reduce the four remaining lanes down to one scalar.
-//
-// Expects the packed accumulator in Y0/X0. Uses X1 as scratch. Produces a scalar sum in
-// the low lane of X0.
+// X1 is a scratch register.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (*amd64VectormathsOps) emitAVX2HorizontalReduce(e *asmgen.Emitter) {
@@ -438,9 +352,7 @@ func (v *amd64VectormathsOps) emitDotProductSSE(e *asmgen.Emitter) {
 	})
 }
 
-// emitDotProductAVX2 emits the complete AVX2 dot product function body. 8-way unrolled
-// across YMM accumulators Y0/Y4-Y10 to break the VADDPS dependency chain so each
-// iteration retires at VMULPS throughput rather than the latency rate of the add.
+// emitDotProductAVX2 emits the AVX2 dot product kernel.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (v *amd64VectormathsOps) emitDotProductAVX2(e *asmgen.Emitter) {
@@ -536,16 +448,10 @@ func (v *amd64VectormathsOps) emitNormaliseSSE(e *asmgen.Emitter) {
 	v.emitNormaliseSSEWriteBack(e)
 }
 
-// emitNormaliseSSESumOfSquares emits the sum-of-squares step of SSE normalisation by
-// squaring every element and accumulating the total.
+// emitNormaliseSSESumOfSquares emits the SSE sum-of-squares step.
 //
-// The vector loop loads four float32 values from (SI), squares them (MULPS self), and
-// accumulates into X0. The scalar tail loop handles leftover elements, accumulating into
-// X3. After both loops, the packed accumulator X0 and scalar tail X3 are horizontally
-// reduced into a single scalar in X0.
-//
-// Expects the function arguments v_base+0(FP) and v_len+8(FP) on the stack frame. Uses
-// SI, CX, X0, X1, X3. Produces the total sum of squares as a scalar in X0.
+// The vector comes from the ABI0 arguments. SI, CX, X0, X1 and X3 are scratch registers.
+// The sum is left in X0.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (v *amd64VectormathsOps) emitNormaliseSSESumOfSquares(e *asmgen.Emitter) {
@@ -585,22 +491,24 @@ func (v *amd64VectormathsOps) emitNormaliseSSESumOfSquares(e *asmgen.Emitter) {
 	e.Blank()
 }
 
-// emitNormaliseSSEZeroCheckAndReciprocalSqrt emits the zero-vector check and
-// reciprocal-square-root step of SSE normalisation.
+// emitNormaliseSSEZeroCheckAndReciprocalSqrt emits the range check and reciprocal norm
+// for SSE.
 //
-// If the sum of squares in X0 is exactly zero (checked via UCOMISS), the function jumps
-// to normsse_done, leaving the zero vector unchanged. Otherwise, SQRTSS computes the
-// square root, and the reciprocal (1.0/sqrt) is computed via DIVSS. The reciprocal is
-// then broadcast to all four lanes of X1 via SHUFPS for use by the write-back step.
-//
-// Expects the sum of squares as a scalar in X0. Produces the reciprocal norm broadcast in
-// all lanes of X1, or jumps to normsse_done if the vector is zero.
+// The sum of squares in X0 is stored as the result. A zero, subnormal, infinite or NaN
+// sum jumps to normsse_done and leaves the vector unchanged. Otherwise the reciprocal
+// norm is broadcast in X1.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (*amd64VectormathsOps) emitNormaliseSSEZeroCheckAndReciprocalSqrt(e *asmgen.Emitter) {
-	inst(e, asmamd64.OperationXorPackedSingles, "X4, X4")
+	inst(e, asmamd64.OperationMoveScalarSingle, "X0, ret+24(FP)")
+	inst(e, asmamd64.OperationMove32Bits, smallestNormalF32Bits+", AX")
+	inst(e, asmamd64.OperationMove64Bits, "AX, X4")
 	inst(e, asmamd64.OperationUnorderedCompareScalarSingle, "X4, X0")
-	inst(e, asmamd64.OperationJumpIfEqual, "normsse_done")
+	inst(e, asmamd64.OperationJumpIfBelow, "normsse_done")
+	inst(e, asmamd64.OperationMove32Bits, largestF32Bits+", AX")
+	inst(e, asmamd64.OperationMove64Bits, "AX, X4")
+	inst(e, asmamd64.OperationUnorderedCompareScalarSingle, "X4, X0")
+	inst(e, asmamd64.OperationJumpIfAbove, "normsse_done")
 	inst(e, asmamd64.OperationSquareRootScalarSingle, "X0, X0")
 	inst(e, asmamd64.OperationMove32Bits, "$0x3F800000, AX")
 	inst(e, asmamd64.OperationMove64Bits, "AX, X1")
@@ -609,17 +517,10 @@ func (*amd64VectormathsOps) emitNormaliseSSEZeroCheckAndReciprocalSqrt(e *asmgen
 	e.Blank()
 }
 
-// emitNormaliseSSEWriteBack emits the write-back step of SSE normalisation, multiplying
-// every element by the reciprocal norm and storing the result back in place.
+// emitNormaliseSSEWriteBack scales the vector in place by the reciprocal norm in X1.
 //
-// The vector loop loads four float32 values from (SI), multiplies by the broadcast
-// reciprocal in X1, and stores back. The scalar tail loop handles leftover elements. Both
-// loops re-read v_base and v_len from the stack frame since SI and CX were consumed
-// during the sum-of-squares step.
-//
-// Expects the broadcast reciprocal norm in X1 and the function arguments v_base+0(FP) and
-// v_len+8(FP) on the stack frame. Uses SI, CX, X2 as scratch. Produces the normalised
-// vector written in place at v_base.
+// The vector base and length are reloaded from the ABI0 arguments. SI, CX and X2 are
+// scratch registers.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (*amd64VectormathsOps) emitNormaliseSSEWriteBack(e *asmgen.Emitter) {
@@ -662,16 +563,10 @@ func (v *amd64VectormathsOps) emitNormaliseAVX2(e *asmgen.Emitter) {
 	v.emitNormaliseAVX2WriteBack(e)
 }
 
-// emitNormaliseAVX2SumOfSquares emits the sum-of-squares step of AVX2 normalisation by
-// squaring every element and accumulating the total.
+// emitNormaliseAVX2SumOfSquares emits the AVX2 sum-of-squares step.
 //
-// The vector loop loads eight float32 values from (SI), squares them (VMULPS self), and
-// accumulates into Y0. The scalar tail loop handles leftover elements, accumulating into
-// X3. After both loops, the packed accumulator Y0 and scalar tail X3 are horizontally
-// reduced into a single scalar in X0.
-//
-// Expects the function arguments v_base+0(FP) and v_len+8(FP) on the stack frame. Uses
-// SI, CX, Y0, Y1, X3. Produces the total sum of squares as a scalar in X0.
+// The vector comes from the ABI0 arguments. SI, CX, Y0, Y1 and X3 are scratch registers.
+// The sum is left in X0.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (v *amd64VectormathsOps) emitNormaliseAVX2SumOfSquares(e *asmgen.Emitter) {
@@ -711,23 +606,25 @@ func (v *amd64VectormathsOps) emitNormaliseAVX2SumOfSquares(e *asmgen.Emitter) {
 	e.Blank()
 }
 
-// emitNormaliseAVX2ZeroCheckAndReciprocalSqrt emits the zero-vector check and
-// reciprocal-square-root step of AVX2 normalisation.
+// emitNormaliseAVX2ZeroCheckAndReciprocalSqrt emits the range check and reciprocal norm
+// for AVX2.
 //
-// If the sum of squares in X0 is exactly zero (checked via VUCOMISS), the function jumps
-// to normavx_done_zero, issuing VZEROUPPER before returning to avoid SSE/AVX transition
-// penalties. Otherwise, VSQRTSS computes the square root, and the reciprocal (1.0/sqrt)
-// is computed via VDIVSS. The reciprocal is then broadcast to all eight lanes of Y1 via
-// VBROADCASTSS for use by the write-back step.
-//
-// Expects the sum of squares as a scalar in X0. Produces the reciprocal norm broadcast in
-// all lanes of Y1, or jumps to normavx_done_zero if the vector is zero.
+// The sum of squares in X0 is stored as the result. A zero, subnormal, infinite or NaN
+// sum jumps to normavx_done_zero and leaves the vector unchanged. Otherwise the
+// reciprocal norm is broadcast in Y1. The exit path clears the upper vector lanes with
+// VZEROUPPER.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (*amd64VectormathsOps) emitNormaliseAVX2ZeroCheckAndReciprocalSqrt(e *asmgen.Emitter) {
-	inst(e, asmamd64.OperationVexXorPackedSingles, "X4, X4, X4")
+	inst(e, asmamd64.OperationVexMoveScalarSingle, "X0, ret+24(FP)")
+	inst(e, asmamd64.OperationMove32Bits, smallestNormalF32Bits+", AX")
+	inst(e, asmamd64.OperationMove64Bits, "AX, X4")
 	inst(e, asmamd64.OperationVexUnorderedCompareScalarSingle, "X4, X0")
-	inst(e, asmamd64.OperationJumpIfEqual, "normavx_done_zero")
+	inst(e, asmamd64.OperationJumpIfBelow, "normavx_done_zero")
+	inst(e, asmamd64.OperationMove32Bits, largestF32Bits+", AX")
+	inst(e, asmamd64.OperationMove64Bits, "AX, X4")
+	inst(e, asmamd64.OperationVexUnorderedCompareScalarSingle, "X4, X0")
+	inst(e, asmamd64.OperationJumpIfAbove, "normavx_done_zero")
 	inst(e, asmamd64.OperationVexSquareRootScalarSingle, "X0, X0, X0")
 	inst(e, asmamd64.OperationMove32Bits, "$0x3F800000, AX")
 	inst(e, asmamd64.OperationMove64Bits, "AX, X1")
@@ -736,22 +633,10 @@ func (*amd64VectormathsOps) emitNormaliseAVX2ZeroCheckAndReciprocalSqrt(e *asmge
 	e.Blank()
 }
 
-// emitNormaliseAVX2WriteBack emits the write-back step of AVX2 normalisation, multiplying
-// every element by the reciprocal norm and storing the result back in place.
+// emitNormaliseAVX2WriteBack scales the vector in place by the reciprocal norm in Y1.
 //
-// The vector loop loads eight float32 values from (SI), multiplies by the broadcast
-// reciprocal in Y1, and stores back. The scalar tail loop handles leftover elements using
-// X1 (the low lane of Y1 still holds the scalar reciprocal). Both loops re-read v_base
-// and v_len from the stack frame since SI and CX were consumed during the sum-of-squares
-// step.
-//
-// After the write-back is complete (or if no elements remain), VZEROUPPER is issued
-// before RET. A separate normavx_done_zero label handles the zero-vector early exit with
-// its own VZEROUPPER.
-//
-// Expects the broadcast reciprocal norm in Y1 (and X1) and the function arguments
-// v_base+0(FP) and v_len+8(FP) on the stack frame. Uses SI, CX, Y2/X2 as scratch.
-// Produces the normalised vector written in place at v_base.
+// The vector base and length are reloaded from the ABI0 arguments. SI, CX and Y2/X2 are
+// scratch registers. The exit paths issue VZEROUPPER.
 //
 // Takes e (*asmgen.Emitter) which receives the generated assembly instructions.
 func (*amd64VectormathsOps) emitNormaliseAVX2WriteBack(e *asmgen.Emitter) {

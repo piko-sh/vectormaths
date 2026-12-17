@@ -51,7 +51,7 @@ func TestOnlyTheDefaultReductionKernelsFuseAMultiplyWithAnAdd(t *testing.T) {
 
 	writer := asmgen.NewMemoryFileSystem()
 	architectures := []VectormathsArchitecturePort{vectormaths_amd64.New(), vectormaths_arm64.New(), vectormaths_wasm.New()}
-	require.NoError(t, asmgen.GenerateFiles(writer, architectures, FileGroups(), nil, nil))
+	require.NoError(t, asmgen.GenerateFiles(t.Context(), writer, architectures, FileGroups(), nil, nil))
 	paths := writer.Paths()
 	require.NotEmpty(t, paths)
 	fusing := map[string]bool{}

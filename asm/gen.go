@@ -38,9 +38,13 @@ const (
 var (
 	// wasmConstraints supplies build constraints for the wasm kernels.
 	wasmConstraints = map[asmgen.Architecture]string{
-		asmgen.ArchitectureAMD64: vectormathsBuildConstraint,
-		asmgen.ArchitectureARM64: vectormathsBuildConstraint,
-		asmgen.ArchitectureWASM:  wasmBuildConstraint,
+		asmgen.ArchitectureAMD64:   vectormathsBuildConstraint,
+		asmgen.ArchitectureARM64:   vectormathsBuildConstraint,
+		asmgen.ArchitecturePPC64:   vectormathsBuildConstraint,
+		asmgen.ArchitecturePPC64LE: vectormathsBuildConstraint,
+		asmgen.ArchitecturePPC64X:  vectormathsBuildConstraint,
+		asmgen.ArchitectureS390X:   vectormathsBuildConstraint,
+		asmgen.ArchitectureWASM:    wasmBuildConstraint,
 	}
 
 	// vectormathsIncludes lists the assembly include files required by generated SIMD

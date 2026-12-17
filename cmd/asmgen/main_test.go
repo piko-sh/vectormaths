@@ -119,7 +119,7 @@ func TestRunValidatesTheCommittedFiles(t *testing.T) {
 	t.Chdir(repositoryRoot(t))
 
 	var stdout, stderr bytes.Buffer
-	assert.Equal(t, exitSuccess, run([]string{"-validate"}, &stdout, &stderr), stderr.String())
+	assert.Equal(t, exitSuccess, run(t.Context(), []string{"-validate"}, &stdout, &stderr), stderr.String())
 	assert.Contains(t, stdout.String(), "all generated files match existing files")
 }
 
@@ -130,7 +130,7 @@ func TestRunGeneratesTheCommittedFiles(t *testing.T) {
 	t.Chdir(root)
 
 	var stdout, stderr bytes.Buffer
-	require.Equal(t, exitSuccess, run(nil, &stdout, &stderr), stderr.String())
+	require.Equal(t, exitSuccess, run(t.Context(), nil, &stdout, &stderr), stderr.String())
 
 	generated, err := filepath.Glob(filepath.Join(root, "*.s"))
 	require.NoError(t, err)
@@ -154,7 +154,7 @@ func TestRunReportsFailures(t *testing.T) {
 		writeModule(t, root, testGoMod)
 		t.Chdir(root)
 		var stdout, stderr bytes.Buffer
-		assert.Equal(t, exitFailure, run([]string{"-validate"}, &stdout, &stderr))
+		assert.Equal(t, exitFailure, run(t.Context(), []string{"-validate"}, &stdout, &stderr))
 		assert.Contains(t, stderr.String(), "mismatch in")
 		assert.Contains(t, stderr.String(), errMismatches.Error())
 	})
@@ -162,13 +162,13 @@ func TestRunReportsFailures(t *testing.T) {
 	t.Run("no module root", func(t *testing.T) {
 		t.Chdir(t.TempDir())
 		var stdout, stderr bytes.Buffer
-		assert.Equal(t, exitFailure, run(nil, &stdout, &stderr))
+		assert.Equal(t, exitFailure, run(t.Context(), nil, &stdout, &stderr))
 		assert.Contains(t, stderr.String(), errModuleRootNotFound.Error())
 	})
 
 	t.Run("unknown flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		assert.Equal(t, exitUsage, run([]string{"-unknown"}, &stdout, &stderr))
+		assert.Equal(t, exitUsage, run(t.Context(), []string{"-unknown"}, &stdout, &stderr))
 	})
 }
 
@@ -187,7 +187,7 @@ func TestOrphanedGeneratedFiles(t *testing.T) {
 		root := writeFiles(t)
 		t.Chdir(root)
 		var stdout, stderr bytes.Buffer
-		assert.Equal(t, exitFailure, run([]string{"-validate"}, &stdout, &stderr))
+		assert.Equal(t, exitFailure, run(t.Context(), []string{"-validate"}, &stdout, &stderr))
 		assert.Contains(t, stderr.String(), "orphaned generated file asm_stale_amd64.s")
 		assert.Contains(t, stderr.String(), errOrphans.Error())
 		assert.NotContains(t, stderr.String(), "orphaned generated file notes.go")
@@ -197,7 +197,7 @@ func TestOrphanedGeneratedFiles(t *testing.T) {
 		root := writeFiles(t)
 		t.Chdir(root)
 		var stdout, stderr bytes.Buffer
-		require.Equal(t, exitSuccess, run(nil, &stdout, &stderr), stderr.String())
+		require.Equal(t, exitSuccess, run(t.Context(), nil, &stdout, &stderr), stderr.String())
 		assert.Contains(t, stdout.String(), "removed orphaned generated file asm_stale_amd64.s")
 		assert.NoFileExists(t, filepath.Join(root, "asm_stale_amd64.s"))
 		assert.FileExists(t, filepath.Join(root, "notes.go"))
@@ -205,7 +205,7 @@ func TestOrphanedGeneratedFiles(t *testing.T) {
 
 		stdout.Reset()
 		stderr.Reset()
-		assert.Equal(t, exitSuccess, run([]string{"-validate"}, &stdout, &stderr), stderr.String())
+		assert.Equal(t, exitSuccess, run(t.Context(), []string{"-validate"}, &stdout, &stderr), stderr.String())
 	})
 
 	t.Run("an unreadable entry is reported", func(t *testing.T) {
@@ -218,7 +218,7 @@ func TestOrphanedGeneratedFiles(t *testing.T) {
 		if os.Geteuid() == 0 {
 			t.Skip("root can read any file")
 		}
-		_, err = findOrphans(directory)
+		_, err = findOrphans(t.Context(), directory)
 		require.Error(t, err)
 	})
 }

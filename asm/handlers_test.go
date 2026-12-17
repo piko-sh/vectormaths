@@ -195,7 +195,7 @@ func TestKernelHandlerFailsGenerationWhenItsFrameCannotBeLaidOut(t *testing.T) {
 	}
 
 	writer := asmgen.NewMemoryFileSystem()
-	err := asmgen.GenerateFiles(writer, []VectormathsArchitecturePort{target.port}, []asmgen.FileGroup[VectormathsArchitecturePort]{group}, nil, nil)
+	err := asmgen.GenerateFiles(t.Context(), writer, []VectormathsArchitecturePort{target.port}, []asmgen.FileGroup[VectormathsArchitecturePort]{group}, nil, nil)
 
 	require.ErrorIs(t, err, asmgen.ErrHandlerEmission)
 	require.ErrorIs(t, err, asmgen.ErrInvalidParameter)

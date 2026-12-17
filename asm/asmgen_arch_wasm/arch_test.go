@@ -72,7 +72,7 @@ func TestKernelsEmitOnlyForTheSIMD128Variant(t *testing.T) {
 					continue
 				}
 				require.NoError(t, emitter.Err(), kernel)
-				require.NoError(t, arch.ValidateHandler(kernel, emitter.String()), kernel)
+				require.NoError(t, arch.ValidateHandler(t.Context(), kernel, emitter.String()), kernel)
 				assert.True(t, strings.HasSuffix(emitter.String(), "\tRET\n"), kernel)
 			}
 		})
@@ -84,7 +84,7 @@ func TestTheWasmKernelsMatchTheCommittedAssembly(t *testing.T) {
 
 	writer := asmgen.NewMemoryFileSystem()
 	architectures := []vmasm.VectormathsArchitecturePort{vmwasm.New()}
-	require.NoError(t, asmgen.GenerateFiles(writer, architectures, vmasm.FileGroups(), nil, nil))
+	require.NoError(t, asmgen.GenerateFiles(t.Context(), writer, architectures, vmasm.FileGroups(), nil, nil))
 	paths := writer.Paths()
 	require.Len(t, paths, len(emitters)+len(vmasm.KernelFamilies()))
 	for _, path := range paths {
@@ -112,7 +112,7 @@ func TestParametricKernelsValidate(t *testing.T) {
 		emitter := asmgen.NewEmitter()
 		arch.EmitKernel(emitter, spec, simdvariant.SIMD128)
 		require.NoError(t, emitter.Err(), spec.Name())
-		require.NoError(t, arch.ValidateHandler(spec.Name(), emitter.String()), spec.Name())
+		require.NoError(t, arch.ValidateHandler(t.Context(), spec.Name(), emitter.String()), spec.Name())
 		assert.True(t, strings.HasSuffix(emitter.String(), "\tRET\n"), spec.Name())
 	}
 	assert.Greater(t, emitted, 300)

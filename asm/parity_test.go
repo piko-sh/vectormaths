@@ -19,6 +19,7 @@
 package asm
 
 import (
+	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -43,7 +44,7 @@ type memWriter struct {
 	files map[string][]byte
 }
 
-func (w *memWriter) WriteFile(path string, data []byte) error {
+func (w *memWriter) WriteFile(_ context.Context, path string, data []byte) error {
 	w.files[path] = data
 	return nil
 }
@@ -58,7 +59,7 @@ func TestVectormathsInstructionParityWithOriginals(t *testing.T) {
 	groups := FileGroups()
 	writer := &memWriter{files: make(map[string][]byte)}
 
-	err := asmgen.GenerateFiles(writer, architectures, groups, nil, nil)
+	err := asmgen.GenerateFiles(t.Context(), writer, architectures, groups, nil, nil)
 	require.NoError(t, err)
 
 	originalDirectory := ".."

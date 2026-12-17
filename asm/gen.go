@@ -59,7 +59,8 @@ func FileGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
 // fixedGroups returns the hand-written float kernel file groups.
 //
 // Returns []asmgen.FileGroup[VectormathsArchitecturePort] containing the dot product,
-// squared Euclidean distance, normalise, float64 dot product, add and scale file groups.
+// squared Euclidean distance, normalise, float64 dot product, add, scale and float64
+// ordered dot product file groups.
 func fixedGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
 	return []asmgen.FileGroup[VectormathsArchitecturePort]{
 		{
@@ -109,6 +110,14 @@ func fixedGroups() []asmgen.FileGroup[VectormathsArchitecturePort] {
 			ArchBuildConstraint: wasmConstraints,
 			Includes:            vectormathsIncludes,
 			Handlers:            scaleF64Handlers(),
+		},
+		{
+			BaseName:            "asm_dot_partials_f64",
+			OutputDir:           vectormathsOutputDir,
+			BuildConstraint:     vectormathsBuildConstraint,
+			ArchBuildConstraint: wasmConstraints,
+			Includes:            vectormathsIncludes,
+			Handlers:            dotPartialsF64Handlers(),
 		},
 	}
 }

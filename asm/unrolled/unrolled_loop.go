@@ -97,7 +97,8 @@ type UnrolledPointwiseSpec struct {
 	// drain.
 	EmitScalarTail func(e *asmgen.Emitter)
 
-	// EmitReturn emits the done label and returns, clearing upper vector lanes when required.
+	// EmitReturn emits the done label and returns, clearing upper vector lanes when
+	// required.
 	EmitReturn func(e *asmgen.Emitter)
 
 	// LabelPrefix is the namespace for jump labels.

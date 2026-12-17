@@ -31,10 +31,15 @@ import (
 
 const (
 	consistentGoldenDigest uint64 = 0x32d08ee6fce85321
+
+	orderedDotMaxLength      = 600
+	orderedDotCasesPerLength = 200
 )
 
 var (
 	consistentLengths = []int{1, 2, 3, 4, 5, 7, 8, 15, 16, 17, 31, 32, 33, 47, 48, 63, 64, 65, 255, 256, 257, 300, 1000}
+
+	orderedDotSink float64
 )
 
 func TestConsistentFunctionsMatchAnOrderedFloat64Reference(t *testing.T) {
@@ -279,4 +284,151 @@ func requireSameBits(t *testing.T, want, got float32, label string) {
 		return
 	}
 	require.Equalf(t, math.Float32bits(want), math.Float32bits(got), "%s: want %v, got %v", label, want, got)
+}
+
+func TestDotF64ConsistentMatchesTheBlockedReference(t *testing.T) {
+	for _, mode := range laneParityModes() {
+		t.Run(mode.name, func(t *testing.T) {
+			mode.apply(t)
+			random := rand.New(rand.NewPCG(0x5eed, 0xd07))
+			compared, nanResults, samePayload := 0, 0, 0
+			for length := 0; length <= orderedDotMaxLength; length++ {
+				for trial := range orderedDotCasesPerLength {
+					a, b := orderedDotOperands(random, length, trial)
+					want := dotF64Blocked(a, b)
+					got := DotF64Consistent(a, b)
+					if math.IsNaN(want) && math.IsNaN(got) {
+						if math.Float64bits(want) == math.Float64bits(got) {
+							samePayload++
+						}
+					} else {
+						require.Equalf(t, math.Float64bits(want), math.Float64bits(got),
+							"length %d trial %d: want %v (%#x), got %v (%#x)", length, trial, want, math.Float64bits(want), got, math.Float64bits(got))
+					}
+					plain := referenceOrderedSum(referenceProductsF64(a, b))
+					if math.IsNaN(plain) {
+						require.Truef(t, math.IsNaN(got), "length %d trial %d: want NaN, got %v", length, trial, got)
+						nanResults++
+					} else {
+						require.Equalf(t, math.Float64bits(plain), math.Float64bits(got), "length %d trial %d: plain reference", length, trial)
+					}
+					compared++
+				}
+			}
+			t.Logf("%d operand pairs, %d with a NaN result, %d of those with the same payload", compared, nanResults, samePayload)
+		})
+	}
+}
+
+func TestDotF64ConsistentKeepsTheSignOfZero(t *testing.T) {
+	t.Parallel()
+
+	negativeZero := math.Copysign(0, -1)
+	for _, length := range []int{0, 1, 15, 16, 17, 31, 32, 33, 48, 255, 256, 600} {
+		a := make([]float64, length)
+		b := make([]float64, length)
+		for index := range a {
+			a[index], b[index] = negativeZero, 1
+		}
+		want := dotF64Blocked(a, b)
+		got := DotF64Consistent(a, b)
+		require.Equalf(t, math.Float64bits(want), math.Float64bits(got), "length %d", length)
+		require.Falsef(t, math.Signbit(got), "length %d: SumF64 starts from +0", length)
+	}
+}
+
+func BenchmarkDotF64Consistent(b *testing.B) {
+	for _, length := range []int{16, 64, 255, 256, 1024} {
+		x, y := benchmarkOperands(length)
+		b.Run(fmt.Sprintf("consistent/%d", length), func(b *testing.B) {
+			for b.Loop() {
+				orderedDotSink = DotF64Consistent(x, y)
+			}
+		})
+		b.Run(fmt.Sprintf("blocked/%d", length), func(b *testing.B) {
+			for b.Loop() {
+				orderedDotSink = dotF64Blocked(x, y)
+			}
+		})
+		b.Run(fmt.Sprintf("fused/%d", length), func(b *testing.B) {
+			for b.Loop() {
+				orderedDotSink = DotF64(x, y)
+			}
+		})
+	}
+}
+
+func dotF64Blocked(a, b []float64) float64 {
+	sum := newOrderedSumF64(len(a))
+	var products [termBlock]float64
+	for start := 0; start < len(a); start += termBlock {
+		end := min(start+termBlock, len(a))
+		block := products[:end-start]
+		mulF64(block, a[start:end], b[start:end])
+		sum.add(block)
+	}
+	return sum.total
+}
+
+func orderedDotOperands(random *rand.Rand, length int, trial int) ([]float64, []float64) {
+	a := make([]float64, length)
+	b := make([]float64, length)
+	for index := range a {
+		a[index] = orderedDotValue(random, trial%6)
+		b[index] = orderedDotValue(random, trial%6)
+	}
+	return a, b
+}
+
+func orderedDotValue(random *rand.Rand, kind int) float64 {
+	sign := 1.0
+	if random.IntN(2) == 0 {
+		sign = -1
+	}
+	switch kind {
+	case 1:
+		if random.IntN(64) == 0 {
+			return orderedDotSpecial(random)
+		}
+	case 2:
+		if random.IntN(2) == 0 {
+			return orderedDotSpecial(random)
+		}
+	case 3:
+		return math.Copysign(0, sign)
+	case 4:
+		return sign * math.Float64frombits(random.Uint64N(1<<52))
+	case 5:
+		return sign * math.Ldexp(1+random.Float64(), 480+random.IntN(50))
+	}
+	return sign * (0.5 + random.Float64()) * math.Pow(10, float64(random.IntN(41)-20))
+}
+
+func orderedDotSpecial(random *rand.Rand) float64 {
+	switch random.IntN(7) {
+	case 0:
+		return math.Copysign(0, -1)
+	case 1:
+		return 0
+	case 2:
+		return math.Inf(1)
+	case 3:
+		return math.Inf(-1)
+	case 4:
+		return math.Float64frombits(0x7ff8000000000000 | random.Uint64N(1<<51))
+	case 5:
+		return math.Float64frombits(1 + random.Uint64N(1<<52-1))
+	default:
+		return math.MaxFloat64
+	}
+}
+
+func benchmarkOperands(length int) ([]float64, []float64) {
+	x := make([]float64, length)
+	y := make([]float64, length)
+	for index := range x {
+		x[index] = float64((index*7)%31-15) * 0.01
+		y[index] = float64((index*13)%17-8) * 0.1
+	}
+	return x, y
 }

@@ -73,6 +73,9 @@ const (
 	// slotALength names the length word of argument a.
 	slotALength = "a_len"
 
+	// slotPartialsBase names the base word of argument partials.
+	slotPartialsBase = "partials_base"
+
 	// slotResult names the single result.
 	slotResult = "ret"
 )

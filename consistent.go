@@ -133,7 +133,9 @@ func NormF32Consistent(v []float32) float32 {
 // DotF64Consistent computes the dot product of two float64 slices with the same result on
 // every CPU, architecture and build.
 //
-// Each product is rounded before addition. The result equals SumF64 of those products.
+// Each product is rounded before addition. The result equals SumF64 of those products,
+// which are never stored: the products of each whole run of 16 go straight into the 16
+// partial results, which start as the first 16 products themselves.
 //
 // A length mismatch causes a panic with an error wrapping ErrLengthMismatch.
 //
@@ -143,15 +145,17 @@ func NormF32Consistent(v []float32) float32 {
 // Returns float64 which is the dot product sum(a[i]*b[i]).
 func DotF64Consistent(a, b []float64) float64 {
 	requireEqualLengths("DotF64Consistent", len(a), len(b))
-	sum := newOrderedSumF64(len(a))
-	var products [termBlock]float64
-	for start := 0; start < len(a); start += termBlock {
-		end := min(start+termBlock, len(a))
-		block := products[:end-start]
-		mulF64(block, a[start:end], b[start:end])
-		sum.add(block)
+	var partials [sumPartialsF64]float64
+	total := float64(0)
+	if whole := len(a) &^ (sumPartialsF64 - 1); whole > sumPartialsF64 {
+		mulF64(partials[:], a[:sumPartialsF64], b[:sumPartialsF64])
+		dotPartialsF64(partials[:], a[sumPartialsF64:whole], b[sumPartialsF64:whole])
+		total = refReduceAdd(total, partials[:])
+		a, b = a[whole:], b[whole:]
 	}
-	return sum.total
+	var rest [2 * sumPartialsF64]float64
+	mulF64(rest[:len(a)], a, b)
+	return refReduceAdd(total, rest[:len(a)])
 }
 
 // cosineConsistent computes the consistent cosine similarity of two vectors of equal,

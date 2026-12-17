@@ -118,6 +118,7 @@ func TestEmitRecordsUnsupportedVariants(t *testing.T) {
 		"EmitAdd":                      (*VectormathsAMD64Arch).EmitAdd,
 		"EmitDotF64":                   (*VectormathsAMD64Arch).EmitDotF64,
 		"EmitScaleF64":                 (*VectormathsAMD64Arch).EmitScaleF64,
+		"EmitDotPartialsF64":           (*VectormathsAMD64Arch).EmitDotPartialsF64,
 	}
 	for name, emit := range emitters {
 		t.Run(name, func(t *testing.T) {
@@ -141,6 +142,7 @@ func TestEveryKernelEmitsACompleteBody(t *testing.T) {
 		"EmitAdd":                      (*VectormathsAMD64Arch).EmitAdd,
 		"EmitDotF64":                   (*VectormathsAMD64Arch).EmitDotF64,
 		"EmitScaleF64":                 (*VectormathsAMD64Arch).EmitScaleF64,
+		"EmitDotPartialsF64":           (*VectormathsAMD64Arch).EmitDotPartialsF64,
 	}
 	for _, variant := range []simdvariant.Variant{simdvariant.SSE, simdvariant.AVX2} {
 		for name, emit := range emitters {
@@ -153,4 +155,23 @@ func TestEveryKernelEmitsACompleteBody(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestEmitDotPartialsF64RoundsEveryProduct(t *testing.T) {
+	t.Parallel()
+
+	for _, variant := range []simdvariant.Variant{simdvariant.SSE, simdvariant.AVX2} {
+		output := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
+			arch.EmitDotPartialsF64(emitter, variant)
+		})
+		assert.NotContains(t, output, "FMADD", variant.String())
+		assert.Contains(t, output, "MULPD", variant.String())
+		assert.Contains(t, output, "ADDPD", variant.String())
+	}
+	avx := emitToString(func(arch *VectormathsAMD64Arch, emitter *asmgen.Emitter) {
+		arch.EmitDotPartialsF64(emitter, simdvariant.AVX2)
+	})
+	assert.Contains(t, avx, "VMULPD  0(DX), Y0, Y0", "a is the first source of the multiply")
+	assert.Contains(t, avx, "VADDPD  Y0, Y4, Y4", "the partial result is the first source of the add")
+	assert.Contains(t, avx, "VZEROUPPER")
 }

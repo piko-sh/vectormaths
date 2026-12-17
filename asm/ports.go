@@ -83,6 +83,13 @@ type VectormathsArchitecturePort interface {
 	// Takes variant (simdvariant.Variant) which selects the instruction set.
 	EmitScaleF64(emitter *asmgen.Emitter, variant simdvariant.Variant)
 
+	// EmitDotPartialsF64 emits the body that folds the rounded product a[i]*b[i] into
+	// partials[i%16] for the given SIMD variant.
+	//
+	// Takes emitter (*asmgen.Emitter) which receives the generated instructions.
+	// Takes variant (simdvariant.Variant) which selects the instruction set.
+	EmitDotPartialsF64(emitter *asmgen.Emitter, variant simdvariant.Variant)
+
 	// SupportsKernel reports whether the adapter emits a parametric kernel for a variant.
 	//
 	// Takes spec (kernel.Spec) which identifies the kernel.

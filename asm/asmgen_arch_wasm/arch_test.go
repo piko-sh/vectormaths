@@ -43,6 +43,7 @@ var (
 		"addF64Kern":      (*vmwasm.VectormathsWASMArch).EmitAdd,
 		"dotF64Kern":      (*vmwasm.VectormathsWASMArch).EmitDotF64,
 		"scaleF64Kern":    (*vmwasm.VectormathsWASMArch).EmitScaleF64,
+		"dotPartialsF64":  (*vmwasm.VectormathsWASMArch).EmitDotPartialsF64,
 	}
 )
 

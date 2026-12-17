@@ -32,7 +32,7 @@ import (
 func TestVectormathsFileGroupsReturnsAllExpectedGroups(t *testing.T) {
 	groups := FileGroups()
 
-	require.Len(t, groups, 10, "expected 6 hand-written file groups and 4 parametric kernel families")
+	require.Len(t, groups, 11, "expected 7 hand-written file groups and 4 parametric kernel families")
 
 	expectedBaseNames := []string{
 		"asm_dot_f32",
@@ -41,6 +41,7 @@ func TestVectormathsFileGroupsReturnsAllExpectedGroups(t *testing.T) {
 		"asm_add_f64",
 		"asm_dot_f64",
 		"asm_scale_f64",
+		"asm_dot_partials_f64",
 		"asm_lanes_binary",
 		"asm_lanes_unary",
 		"asm_lanes_reduce",
@@ -75,16 +76,17 @@ func TestVectormathsHandlerCounts(t *testing.T) {
 	groups := FileGroups()
 
 	expectedCounts := map[string]int{
-		"asm_dot_f32":       4,
-		"asm_euclid_sq_f32": 4,
-		"asm_normalise_f32": 4,
-		"asm_add_f64":       4,
-		"asm_dot_f64":       4,
-		"asm_scale_f64":     4,
-		"asm_lanes_binary":  462 + 237 + 237,
-		"asm_lanes_unary":   104 + 56 + 56,
-		"asm_lanes_reduce":  98 + 52 + 52,
-		"asm_lanes_convert": 65 + 46 + 46,
+		"asm_dot_f32":          4,
+		"asm_euclid_sq_f32":    4,
+		"asm_normalise_f32":    4,
+		"asm_add_f64":          4,
+		"asm_dot_f64":          4,
+		"asm_scale_f64":        4,
+		"asm_dot_partials_f64": 4,
+		"asm_lanes_binary":     462 + 237 + 237,
+		"asm_lanes_unary":      104 + 56 + 56,
+		"asm_lanes_reduce":     98 + 52 + 52,
+		"asm_lanes_convert":    65 + 46 + 46,
 	}
 
 	for _, group := range groups {
@@ -98,12 +100,13 @@ func TestVectormathsFrameSizes(t *testing.T) {
 	groups := FileGroups()
 
 	expectedFrameSize := map[string]string{
-		"asm_dot_f32":       "$0-52",
-		"asm_euclid_sq_f32": "$0-52",
-		"asm_normalise_f32": "$0-28",
-		"asm_add_f64":       "$0-72",
-		"asm_dot_f64":       "$0-56",
-		"asm_scale_f64":     "$0-32",
+		"asm_dot_f32":          "$0-52",
+		"asm_euclid_sq_f32":    "$0-52",
+		"asm_normalise_f32":    "$0-28",
+		"asm_add_f64":          "$0-72",
+		"asm_dot_f64":          "$0-56",
+		"asm_scale_f64":        "$0-32",
+		"asm_dot_partials_f64": "$0-72",
 	}
 
 	for _, group := range groups {

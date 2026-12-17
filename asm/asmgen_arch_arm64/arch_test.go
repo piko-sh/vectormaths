@@ -210,3 +210,19 @@ func TestEveryKernelEmitsACompleteBody(t *testing.T) {
 		}
 	}
 }
+
+func TestEmitDotPartialsF64NEON(t *testing.T) {
+	output := emitToString(func(arch *VectormathsARM64Arch, emitter *asmgen.Emitter) {
+		arch.EmitDotPartialsF64(emitter, simdvariant.NEON)
+	})
+
+	assert.NotContains(t, output, "VFMLA", "each product must be rounded before it is added")
+	assert.Contains(t, output, "VFMUL V24.D2, V0.D2, V0.D2", "expected FMUL V0.2D, V0.2D, V24.2D")
+	assert.Contains(t, output, "VFADD V0.D2, V16.D2, V16.D2", "expected FADD V16.2D, V16.2D, V0.2D")
+	assert.Contains(t, output, "VST1.P [V20.D2, V21.D2, V22.D2, V23.D2], 64(R4)")
+	assert.Contains(t, output, "RET")
+
+	emitter := asmgen.NewEmitter()
+	New().EmitDotPartialsF64(emitter, simdvariant.AVX2)
+	require.ErrorIs(t, emitter.Err(), simdvariant.ErrUnknownVariant)
+}
